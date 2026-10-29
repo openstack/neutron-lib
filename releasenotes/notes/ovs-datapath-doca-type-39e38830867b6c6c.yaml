@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Added a new OVS-DOCA datapath type. OVS-DOCA is a hardware-offload
+    datapath interface (DPIF) implementation for Open vSwitch (OVS)
+    that uses NVIDIA's DOCA Flow library to push packet-processing tasks
+    onto NVIDIA BlueField DPUs or ConnectX SmartNICs.
