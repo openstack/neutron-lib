@@ -13,11 +13,13 @@
 import sys
 
 from oslo_config import cfg
+from oslo_context import context as oslo_context
 from oslo_policy import opts
 from oslo_policy import policy
 
+from neutron_lib._i18n import _
 
-_ROLE_ENFORCER = None
+_ROLE_ENFORCER: policy.Enforcer | None = None
 _ADMIN_CTX_POLICY = 'context_is_admin'
 _GLOBAL_CTX_POLICY = 'context_with_global_access'
 _ADVSVC_CTX_POLICY = 'context_is_advsvc'
@@ -28,7 +30,7 @@ _CAN_SET_PROJECT_ID_CTX_POLICY = 'context_can_set_project_id'
 opts.set_defaults(cfg.CONF)
 
 
-_BASE_RULES = [
+_BASE_RULES: list[policy.RuleDefault] = [
     policy.RuleDefault(
         _ADMIN_CTX_POLICY,
         'role:admin',
@@ -68,7 +70,9 @@ _BASE_RULES = [
 ]
 
 
-def init(conf=cfg.CONF, policy_file=None):
+def init(
+    conf: cfg.ConfigOpts = cfg.CONF, policy_file: str | None = None
+) -> None:
     """Initialize the global enforcer if not already initialized.
 
     Initialize the global enforcer (and load its rules) if not already
@@ -90,8 +94,12 @@ def init(conf=cfg.CONF, policy_file=None):
         _ROLE_ENFORCER.load_rules(True)
 
 
-def _check_rule(context, rule):
+def _check_rule(context: oslo_context.RequestContext, rule: str) -> bool:
     init()
+    # init() guarantees the lazy enforcer has been created.
+    if _ROLE_ENFORCER is None:  # pragma: no cover
+        raise RuntimeError(_('programmer error'))
+
     # the target is user-self
     credentials = context.to_policy_values()
     try:
@@ -100,7 +108,7 @@ def _check_rule(context, rule):
         return False
 
 
-def check_is_admin(context):
+def check_is_admin(context: oslo_context.RequestContext) -> bool:
     """Verify context has admin rights according to the global policy settings.
 
     :param context: The context object.
@@ -110,7 +118,7 @@ def check_is_admin(context):
     return _check_rule(context, _ADMIN_CTX_POLICY)
 
 
-def check_has_global_access(context):
+def check_has_global_access(context: oslo_context.RequestContext) -> bool:
     """Verify context has rights to fetch resources no matter of the owner
 
     :param context: The context object.
@@ -120,7 +128,7 @@ def check_has_global_access(context):
     return _check_rule(context, _GLOBAL_CTX_POLICY)
 
 
-def check_can_set_project_id(context):
+def check_can_set_project_id(context: oslo_context.RequestContext) -> bool:
     """Verify context has rights to send project_id in the request body
 
     :param context: The context object.
@@ -130,7 +138,7 @@ def check_can_set_project_id(context):
     return _check_rule(context, _CAN_SET_PROJECT_ID_CTX_POLICY)
 
 
-def check_is_advsvc(context):
+def check_is_advsvc(context: oslo_context.RequestContext) -> bool:
     """Verify context has advsvc rights according to global policy settings.
 
     :param context: The context object.
@@ -140,7 +148,7 @@ def check_is_advsvc(context):
     return _check_rule(context, _ADVSVC_CTX_POLICY)
 
 
-def check_is_service_role(context):
+def check_is_service_role(context: oslo_context.RequestContext) -> bool:
     """Verify context is service role according to global policy settings.
 
     :param context: The context object.
@@ -150,11 +158,11 @@ def check_is_service_role(context):
     return _check_rule(context, _SERVICE_ROLE)
 
 
-def list_rules():
+def list_rules() -> list[policy.RuleDefault]:
     return _BASE_RULES
 
 
-def get_enforcer():
+def get_enforcer() -> policy.Enforcer:
     # NOTE(amotoki): This was borrowed from nova/policy.py.
     # This method is for use by oslo.policy CLI scripts. Those scripts need the
     # 'output-file' and 'namespace' options, but having those in sys.argv means
@@ -174,4 +182,7 @@ def get_enforcer():
     # /etc/neutron/policy.yaml by default.
     cfg.CONF(conf_args, project='neutron')
     init()
+    # init() guarantees the lazy enforcer has been created.
+    if _ROLE_ENFORCER is None:  # pragma: no cover
+        raise RuntimeError(_('programmer error'))
     return _ROLE_ENFORCER

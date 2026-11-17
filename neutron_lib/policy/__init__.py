@@ -11,11 +11,11 @@
 #    under the License.
 
 
-def policy_and(*args):
+def policy_and(*args: str) -> str:
     return ' and '.join(args)
 
 
-def policy_or(*args):
+def policy_or(*args: str) -> str:
     return ' or '.join(args)
 
 
