@@ -12,13 +12,16 @@
 
 """Context: context for security/db session."""
 
-import collections
+from collections.abc import MutableMapping
 import copy
+import datetime
+from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
 from oslo_context import context as oslo_context
 from oslo_db.sqlalchemy import enginefacade
 from oslo_log import log as logging
 from oslo_utils import timeutils
+from sqlalchemy import orm
 
 from neutron_lib.policy import _engine as policy_engine
 
@@ -29,13 +32,22 @@ class ContextBase(oslo_context.RequestContext):
     """Security context and request information.
 
     Represents the user taking a given action within the system.
-
     """
 
-    def __init__(self, user_id=None, project_id=None, is_admin=None,
-                 timestamp=None, project_name=None, user_name=None,
-                 is_advsvc=None, is_service_role=None,
-                 has_global_access=False, can_set_project_id=False, **kwargs):
+    def __init__(
+        self,
+        user_id: str | None = None,
+        project_id: str | None = None,
+        is_admin: bool | None = None,
+        timestamp: datetime.datetime | str | None = None,
+        project_name: str | None = None,
+        user_name: str | None = None,
+        is_advsvc: bool | None = None,
+        is_service_role: bool | None = None,
+        has_global_access: bool = False,
+        can_set_project_id: bool = False,
+        **kwargs: Any,
+    ) -> None:
         # NOTE(jamielennox): We maintain this argument order for tests that
         # pass arguments positionally.
 
@@ -76,13 +88,13 @@ class ContextBase(oslo_context.RequestContext):
                 self)
 
     @property
-    def is_service_role(self):
+    def is_service_role(self) -> bool:
         # TODO(slaweq): we will not need to check ContextBase._is_advsvc once
         # we will get rid of the old API policies
-        return self._is_service_role or self._is_advsvc
+        return bool(self._is_service_role or self._is_advsvc)
 
     @property
-    def is_advsvc(self):
+    def is_advsvc(self) -> bool:
         # TODO(slaweq): this property should be removed once we will get rid
         # of old policy rules and only new, S-RBAC rules will be available as
         # then we will use ContextBase.is_service_role instead
@@ -93,18 +105,18 @@ class ContextBase(oslo_context.RequestContext):
         return self.is_service_role
 
     @property
-    def has_global_access(self):
+    def has_global_access(self) -> bool:
         return self.is_admin or self._has_global_access
 
     @property
-    def can_set_project_id(self):
+    def can_set_project_id(self) -> bool:
         return (
             self.is_admin or
             self.is_service_role or
             self._can_set_project_id
         )
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         context = super().to_dict()
         context.update({
             'user_id': self.user_id,
@@ -117,7 +129,7 @@ class ContextBase(oslo_context.RequestContext):
         })
         return context
 
-    def to_policy_values(self):
+    def to_policy_values(self) -> MutableMapping[str, Any]:
         values = super().to_policy_values()
         values['is_admin'] = self.is_admin
         values['has_global_access'] = self.has_global_access
@@ -137,14 +149,14 @@ class ContextBase(oslo_context.RequestContext):
         return values
 
     @classmethod
-    def from_dict(cls, values, **kwargs):
+    def from_dict(cls, values: dict[str, Any], **kwargs: Any) -> Self:
         cls_obj = super().from_dict(values, **kwargs)
         if values.get('timestamp'):
             cls_obj.timestamp = values['timestamp']
         cls_obj.user_id = values.get('user_id', values.get('user'))
         return cls_obj
 
-    def elevated(self):
+    def elevated(self) -> Self:
         """Return a version of this context with admin flag set."""
         context = copy.copy(self)
         context.is_admin = True
@@ -158,21 +170,52 @@ class ContextBase(oslo_context.RequestContext):
 
 @enginefacade.transaction_context_provider
 class ContextBaseWithSession(ContextBase):
-    pass
+    if TYPE_CHECKING:
+        # The enginefacade decorator installs this property at runtime.
+        @property
+        def session(self) -> orm.Session:
+            ...
 
 
-_TransactionConstraint = collections.namedtuple(
-    '_TransactionConstraint', ['if_revision_match', 'resource', 'resource_id'])
+class _TransactionConstraint(NamedTuple):
+    if_revision_match: int
+    resource: str
+    resource_id: str
 
 
 class Context(ContextBaseWithSession):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._session = None
-        self._txn_constraint = None
+    def __init__(
+        self,
+        user_id: str | None = None,
+        project_id: str | None = None,
+        is_admin: bool | None = None,
+        timestamp: datetime.datetime | str | None = None,
+        project_name: str | None = None,
+        user_name: str | None = None,
+        is_advsvc: bool | None = None,
+        is_service_role: bool | None = None,
+        has_global_access: bool = False,
+        can_set_project_id: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(
+            user_id=user_id,
+            project_id=project_id,
+            is_admin=is_admin,
+            timestamp=timestamp,
+            project_name=project_name,
+            user_name=user_name,
+            is_advsvc=is_advsvc,
+            is_service_role=is_service_role,
+            has_global_access=has_global_access,
+            can_set_project_id=can_set_project_id,
+            **kwargs,
+        )
+        self._session: orm.Session | None = None
+        self._txn_constraint: _TransactionConstraint | None = None
 
     @property
-    def session(self):
+    def session(self) -> orm.Session:
         # TODO(ralonsoh): "Context.session" is provided by
         # "enginefacade.transaction_context_provider" when a new transaction,
         # READER or WRITER, is created. This property is just a temporary fix
@@ -189,7 +232,9 @@ class Context(ContextBaseWithSession):
             self._session = db_api.get_writer_session()
         return self._session
 
-    def set_transaction_constraint(self, resource, resource_id, rev_number):
+    def set_transaction_constraint(
+        self, resource: str, resource_id: str, rev_number: int
+    ) -> None:
         """Set a revision constraint to enforce before resource_id is changed.
 
         :param resource: Collection name of resource (e.g. ports or networks)
@@ -198,19 +243,20 @@ class Context(ContextBaseWithSession):
                             allowing the transaction to proceed.
         :param rev_number: The revision_number that the resource should be at.
         """
-
         self._txn_constraint = _TransactionConstraint(
-            if_revision_match=rev_number, resource=resource,
-            resource_id=resource_id)
+            if_revision_match=rev_number,
+            resource=resource,
+            resource_id=resource_id,
+        )
 
-    def clear_transaction_constraint(self):
+    def clear_transaction_constraint(self) -> None:
         self._txn_constraint = None
 
-    def get_transaction_constraint(self):
+    def get_transaction_constraint(self) -> _TransactionConstraint | None:
         return self._txn_constraint
 
 
-def get_admin_context():
+def get_admin_context() -> Context:
     # NOTE(slaweq): elevated() method will set is_admin=True but setting it
     # explicity here will avoid checking in policy rules if is_admin should be
     # set to True or not
@@ -220,7 +266,7 @@ def get_admin_context():
                    overwrite=False).elevated()
 
 
-def get_admin_context_without_session():
+def get_admin_context_without_session() -> ContextBase:
     # NOTE(slaweq): elevated() method will set is_admin=True but setting it
     # explicity here will avoid checking in policy rules if is_admin should be
     # set to True or not

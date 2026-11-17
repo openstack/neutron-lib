@@ -131,8 +131,12 @@ disable_error_code = "import-untyped,var-annotated"
 # the tests is listed, move these options to the global section.
 [[tool.mypy.overrides]]
 module = [
+    "neutron_lib._i18n",
     "neutron_lib.api.definitions.*",
+    "neutron_lib.constants",
+    "neutron_lib.context",
     "neutron_lib.plugins.ml2.api",
+    "neutron_lib.version",
 ]
 disallow_untyped_defs = true
 

@@ -13,6 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import Any, Self
+
 # TODO(salv-orlando): Verify if a single set of operational
 # status constants is achievable
 NET_STATUS_ACTIVE = 'ACTIVE'
@@ -418,11 +420,11 @@ TC_QDISC_PARENTS = {'root': 0xffffffff,
 class Sentinel:
     """A constant object that does not change even when copied."""
 
-    def __deepcopy__(self, memo):
+    def __deepcopy__(self, memo: Any) -> Self:
         # Always return the same object because this is essentially a constant.
         return self
 
-    def __copy__(self):
+    def __copy__(self) -> Self:
         # called via copy.copy(x)
         return self
 
