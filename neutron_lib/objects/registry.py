@@ -10,6 +10,10 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
+from typing import cast
+
+from oslo_versionedobjects import base as obj_base
+
 from neutron_lib.utils import runtime
 
 
@@ -17,17 +21,22 @@ NEUTRON_OBJECT_NAMESPACE = 'neutron.objects'
 _REGISTRY = runtime.NamespacedPlugins(NEUTRON_OBJECT_NAMESPACE)
 
 
-def load_class(object_class_name):
+def load_class(object_class_name: str) -> type[obj_base.VersionedObject]:
     """Return the versioned object for the given class name.
 
     :param object_class_name: The class name of the versioned object to
         get.
     :returns: A reference to the class for the said object_class_name.
     """
-    return _REGISTRY.get_plugin_class(object_class_name)
+    return cast(
+        type[obj_base.VersionedObject],
+        _REGISTRY.get_plugin_class(object_class_name),
+    )
 
 
-def new_instance(object_class_name, *inst_args, **inst_kwargs):
+def new_instance(
+    object_class_name: str, *inst_args: object, **inst_kwargs: object
+) -> obj_base.VersionedObject:
     """Create a new instance of a versioned object.
 
     :param object_class_name: The name of the versioned object's class to
@@ -38,11 +47,14 @@ def new_instance(object_class_name, *inst_args, **inst_kwargs):
         when creating it.
     :returns: A new instance of the versioned object.
     """
-    return _REGISTRY.new_plugin_instance(
-        object_class_name, *inst_args, **inst_kwargs)
+    return cast(
+        obj_base.VersionedObject,
+        _REGISTRY.new_plugin_instance(
+            object_class_name, *inst_args, **inst_kwargs),
+    )
 
 
-def contains(object_class_name):
+def contains(object_class_name: str) -> bool:
     """Determine if a given versioned object is loaded.
 
     :param object_class_name: The class name of the versioned object to check

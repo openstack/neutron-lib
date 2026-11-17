@@ -10,6 +10,9 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from collections.abc import Collection
+
+from oslo_db import exception as db_exc
 from oslo_utils import reflection
 
 from neutron_lib._i18n import _
@@ -36,7 +39,9 @@ class NeutronDbObjectDuplicateEntry(exceptions.Conflict):
     message = _("Failed to create a duplicate %(object_type)s: "
                 "for attribute(s) %(attributes)s with value(s) %(values)s")
 
-    def __init__(self, object_class, db_exception):
+    def __init__(
+        self, object_class: type[object], db_exception: db_exc.DBDuplicateEntry
+    ) -> None:
         super().__init__(
             object_type=reflection.get_class_name(object_class,
                                                   fully_qualified=False),
@@ -54,7 +59,9 @@ class NeutronPrimaryKeyMissing(exceptions.BadRequest):
     message = _("For class %(object_type)s missing primary keys: "
                 "%(missing_keys)s")
 
-    def __init__(self, object_class, missing_keys):
+    def __init__(
+        self, object_class: type[object], missing_keys: Collection[str]
+    ) -> None:
         super().__init__(
             object_type=reflection.get_class_name(object_class,
                                                   fully_qualified=False),

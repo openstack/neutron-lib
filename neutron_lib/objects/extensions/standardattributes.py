@@ -14,6 +14,7 @@ from typing import Any
 
 from oslo_versionedobjects import fields as obj_fields
 
+from neutron_lib.objects._types import BaseObject
 
 STANDARD_ATTRIBUTES: dict[str, obj_fields.Field[Any]] = {
     'revision_number': obj_fields.IntegerField(),
@@ -23,7 +24,7 @@ STANDARD_ATTRIBUTES: dict[str, obj_fields.Field[Any]] = {
 }
 
 
-def add_standard_attributes(cls):
+def add_standard_attributes(cls: BaseObject) -> None:
     """Add standard attributes to the said class.
 
     :param cls: The class to add standard attributes to.
@@ -40,7 +41,7 @@ def add_standard_attributes(cls):
     cls.fields_no_update.append('revision_number')
 
 
-def add_tag_filter_names(cls):
+def add_tag_filter_names(cls: BaseObject) -> None:
     """Add tag filter names to the said class.
 
     :param cls: The class to add tag filter names to.
