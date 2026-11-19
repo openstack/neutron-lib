@@ -13,6 +13,8 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from collections.abc import Iterable
+
 from webob import exc
 
 from neutron_lib._i18n import _
@@ -21,7 +23,10 @@ from neutron_lib.api.definitions import provider_net as pnet
 from neutron_lib import constants
 
 
-def convert_and_validate_segments(segments, valid_values=None):
+def convert_and_validate_segments(
+    segments: Iterable[dict[str, object]],
+    valid_values: object = None,
+) -> None:
     for segment in segments:
         segment.setdefault(pnet.NETWORK_TYPE, constants.ATTR_NOT_SPECIFIED)
         segment.setdefault(pnet.PHYSICAL_NETWORK, constants.ATTR_NOT_SPECIFIED)
