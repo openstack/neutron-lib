@@ -11,8 +11,21 @@
 # under the License.
 
 import gettext
+import warnings
 
 import pbr.version
+
+# NOTE(ralonsoh): remove once the default backend is ``BackendType.THREADING``
+from oslo_service import backend as oslo_service_backend
+try:
+    oslo_service_backend.init_backend(
+        oslo_service_backend.BackendType.THREADING)
+except oslo_service_backend.exceptions.BackendAlreadySelected:
+    # NOTE(ralonsoh): this code could be called by other services, like
+    # ``oslo-config-generator``, still not migrated.
+    warnings.warn('The selected oslo_service backend is "eventlet". This '
+                  'backend is deprecated in favor of "threading" and will '
+                  'be removed in following releases')
 
 
 gettext.install('neutron_lib')
