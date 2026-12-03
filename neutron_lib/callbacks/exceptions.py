@@ -10,6 +10,8 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from typing import TypeAlias
+
 from neutron_lib._i18n import _
 from neutron_lib import exceptions
 
@@ -18,18 +20,24 @@ class Invalid(exceptions.NeutronException):
     message = _("The value '%(value)s' for %(element)s is not valid.")
 
 
+_Error: TypeAlias = 'NotificationError | Exception'
+
+
 class CallbackFailure(exceptions.MultipleExceptions):
 
-    def __init__(self, errors):
+    def __init__(
+        self,
+        errors: 'list[NotificationError] | list[Exception] | _Error',
+    ) -> None:
         self.errors = errors
 
-    def __str__(self):
+    def __str__(self) -> str:
         if isinstance(self.errors, list):
             return ','.join(str(error) for error in self.errors)
         return str(self.errors)
 
     @property
-    def inner_exceptions(self):
+    def inner_exceptions(self) -> list[Exception]:  # type: ignore[override]
         """The list of unpacked errors for this exception.
 
         :return: A list of unpacked errors for this exception. An unpacked
@@ -41,7 +49,7 @@ class CallbackFailure(exceptions.MultipleExceptions):
         return [self._unpack_if_notification_error(self.errors)]
 
     @staticmethod
-    def _unpack_if_notification_error(exc):
+    def _unpack_if_notification_error(exc: _Error) -> Exception:
         if isinstance(exc, NotificationError):
             return exc.error
         return exc
@@ -49,14 +57,15 @@ class CallbackFailure(exceptions.MultipleExceptions):
 
 class NotificationError:
 
-    def __init__(self, callback_id, error, cancellable=False):
+    def __init__(self, callback_id: str, error: Exception,
+                 cancellable: bool = False) -> None:
         self.callback_id = callback_id
         self.error = error
         self._cancellable = cancellable
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f'Callback {self.callback_id} failed with "{self.error}"'
 
     @property
-    def is_cancellable(self):
+    def is_cancellable(self) -> bool:
         return self._cancellable

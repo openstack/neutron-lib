@@ -11,56 +11,70 @@
 #    under the License.
 
 import collections
+from collections.abc import Callable
 import inspect
+from typing import Any, TypeVar
 
 from neutron_lib._i18n import _
+from neutron_lib.callbacks import events as cb_events
 from neutron_lib.callbacks import manager
 from neutron_lib.callbacks import priority_group
 
 
+_F = TypeVar('_F', bound=Callable[..., object])
+_T = TypeVar('_T')
+
 # TODO(armax): consider adding locking
-_CALLBACK_MANAGER = None
+_CALLBACK_MANAGER: manager.CallbacksManager | None = None
 
 # stores a dictionary keyed on function pointers with a list of
 # (resource, event) tuples to subscribe to on class initialization
-_REGISTERED_CLASS_METHODS = collections.defaultdict(list)
+_REGISTERED_CLASS_METHODS: collections.defaultdict[
+    Callable[..., object], list[tuple[str, str, int]]
+] = collections.defaultdict(list)
 
 
-def _get_callback_manager():
+def _get_callback_manager() -> manager.CallbacksManager:
     global _CALLBACK_MANAGER
     if _CALLBACK_MANAGER is None:
         _CALLBACK_MANAGER = manager.CallbacksManager()
     return _CALLBACK_MANAGER
 
 
-def subscribe(callback, resource, event,
-              priority=priority_group.PRIORITY_DEFAULT,
-              cancellable=False):
+def subscribe(callback: manager._CallbackFunc, resource: str, event: str,
+              priority: int = priority_group.PRIORITY_DEFAULT,
+              cancellable: bool = False) -> None:
     _get_callback_manager().subscribe(callback, resource, event, priority,
                                       cancellable)
 
 
-def unsubscribe(callback, resource, event):
+def unsubscribe(callback: manager._CallbackFunc, resource: str,
+                event: str) -> None:
     _get_callback_manager().unsubscribe(callback, resource, event)
 
 
-def unsubscribe_by_resource(callback, resource):
+def unsubscribe_by_resource(callback: manager._CallbackFunc,
+                            resource: str) -> None:
     _get_callback_manager().unsubscribe_by_resource(callback, resource)
 
 
-def unsubscribe_all(callback):
+def unsubscribe_all(callback: manager._CallbackFunc) -> None:
     _get_callback_manager().unsubscribe_all(callback)
 
 
-def publish(resource, event, trigger, payload=None):
+def publish(resource: str, event: str, trigger: object,
+            payload: cb_events.EventPayload | None = None) -> None:
     _get_callback_manager().publish(resource, event, trigger, payload=payload)
 
 
-def clear():
+def clear() -> None:
     _get_callback_manager().clear()
 
 
-def receives(resource, events, priority=priority_group.PRIORITY_DEFAULT):
+def receives(
+    resource: str, events: list[str] | tuple[str, ...] | set[str],
+    priority: int = priority_group.PRIORITY_DEFAULT,
+) -> Callable[[_F], _F]:
     """Use to decorate methods on classes before initialization.
 
     Any classes that use this must themselves be decorated with the
@@ -71,14 +85,14 @@ def receives(resource, events, priority=priority_group.PRIORITY_DEFAULT):
         msg = _("'events' must be a collection (list, tuple, set)")
         raise AssertionError(msg)
 
-    def decorator(f):
+    def decorator(f: _F) -> _F:
         for e in events:
             _REGISTERED_CLASS_METHODS[f].append((resource, e, priority))
         return f
     return decorator
 
 
-def has_registry_receivers(klass):
+def has_registry_receivers(klass: type[_T]) -> type[_T]:
     """Decorator to setup __new__ method in classes to subscribe bound methods.
 
     Any method decorated with @receives above is an unbound method on a class.
@@ -88,11 +102,10 @@ def has_registry_receivers(klass):
     orig_new = klass.__new__
     new_inherited = '__new__' not in klass.__dict__
 
-    @staticmethod
-    def replacement_new(cls, *args, **kwargs):
+    def replacement_new(cls: type[_T], *args: Any, **kwargs: Any) -> _T:
         if new_inherited:
             # class didn't define __new__ so we need to call inherited __new__
-            super_new = super(klass, cls).__new__
+            super_new = super(klass, cls).__new__  # type: ignore[misc]
             if super_new is object.__new__:
                 # object.__new__ doesn't accept args nor kwargs
                 # pylint: disable=no-value-for-parameter
@@ -119,5 +132,5 @@ def has_registry_receivers(klass):
                 subscribe(getattr(instance, name), resource, event, priority)
         setattr(instance, '_DECORATED_METHODS_SUBSCRIBED', True)
         return instance
-    klass.__new__ = replacement_new
+    setattr(klass, '__new__', staticmethod(replacement_new))
     return klass

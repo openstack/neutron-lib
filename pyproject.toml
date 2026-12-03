@@ -149,6 +149,7 @@ module = [
     "neutron_lib._i18n",
     "neutron_lib.api.definitions.*",
     "neutron_lib.api.validators.*",
+    "neutron_lib.callbacks.*",
     "neutron_lib.constants",
     "neutron_lib.context",
     "neutron_lib.exceptions.*",
