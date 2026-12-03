@@ -122,7 +122,19 @@ show_error_context = true
 show_column_numbers = true
 follow_imports = "normal"
 disallow_incomplete_defs = true
+extra_checks = true
+strict_equality = true
+warn_redundant_casts = true
 warn_unused_ignores = true
+enable_error_code = [
+    "deprecated",
+    "ignore-without-code",
+    "possibly-undefined",
+    "redundant-expr",
+    "redundant-self",
+    "truthy-bool",
+    "unused-awaitable",
+]
 # remove gradually as progress is made
 disable_error_code = "import-untyped,var-annotated"
 plugins = ["oslo_versionedobjects.mypy"]
