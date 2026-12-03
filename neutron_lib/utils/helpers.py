@@ -212,7 +212,7 @@ def timecost(f):
     message_base = f"Time-cost: call {call_id} function {f.__name__} "
     end_message = message_base + "took %(seconds).3fs seconds to run"
 
-    @timeutils.time_it(LOG, message=end_message, min_duration=None)
+    @timeutils.time_it(LOG, message=end_message, min_duration=0)
     def wrapper(*args, **kwargs):
         LOG.debug('%s start', message_base)
         ret = f(*args, **kwargs)
