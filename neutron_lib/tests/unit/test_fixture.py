@@ -12,6 +12,7 @@
 
 import re
 from unittest import mock
+import warnings
 
 from oslo_config import cfg
 from oslo_db import options
@@ -185,7 +186,7 @@ class DBResourceExtendFixtureTestCase(base.BaseTestCase):
 
 class WarningsFixture(base.BaseTestCase):
 
-    @mock.patch.object(fixture.warnings, 'filterwarnings')
+    @mock.patch.object(warnings, 'filterwarnings')
     def test_fixture_regex(self, mock_filterwarnings):
         module_re = ['^neutron\\.']
         warn_fixture = fixture.WarningsFixture(module_re=module_re)

@@ -10,12 +10,13 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from neutron_lib.api.definitions import vpn
 from neutron_lib.api.definitions import vpn_no_sha1_3des
 from neutron_lib.tests.unit.api.definitions import base
 
 
 class VpnNoSha13desDefinitionTestCase(base.DefinitionBaseTestCase):
     extension_module = vpn_no_sha1_3des
-    extension_resources = (vpn_no_sha1_3des.vpn.IKE_POLICIES,
-                           vpn_no_sha1_3des.vpn.IPSEC_POLICIES)
+    extension_resources = (vpn.IKE_POLICIES,
+                           vpn.IPSEC_POLICIES)
     extension_attributes = ('auth_algorithm', 'encryption_algorithm')
