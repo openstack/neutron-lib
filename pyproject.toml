@@ -135,6 +135,7 @@ module = [
     "neutron_lib.api.definitions.*",
     "neutron_lib.constants",
     "neutron_lib.context",
+    "neutron_lib.exceptions.*",
     "neutron_lib.fixture",
     "neutron_lib.plugins.ml2.api",
     "neutron_lib.version",

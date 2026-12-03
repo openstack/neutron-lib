@@ -24,7 +24,7 @@ class RouterNotFound(exceptions.NotFound):
 class RouterInUse(exceptions.InUse):
     message = _("Router %(router_id)s %(reason)s")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         if 'reason' not in kwargs:
             kwargs['reason'] = "still has ports"
         super().__init__(**kwargs)
@@ -83,7 +83,7 @@ class RouterNotFoundInRouterFactory(exceptions.NeutronException):
 
 
 class FloatingIpSetupException(exceptions.NeutronException):
-    def __init__(self, message=None):
+    def __init__(self, message: str | None = None) -> None:
         self.message = message
         super().__init__()
 
@@ -93,7 +93,7 @@ class AbortSyncRouters(exceptions.NeutronException):
 
 
 class IpTablesApplyException(exceptions.NeutronException):
-    def __init__(self, message=None):
+    def __init__(self, message: str | None = None) -> None:
         self.message = message
         super().__init__()
 

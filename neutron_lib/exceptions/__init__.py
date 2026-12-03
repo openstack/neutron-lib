@@ -17,6 +17,9 @@
 Neutron base exception handling.
 """
 
+from collections.abc import Iterable
+from typing import cast
+
 from oslo_utils import excutils
 
 from neutron_lib._i18n import _
@@ -29,12 +32,14 @@ class NeutronException(Exception):
     a 'message' property. That message will get printf'd
     with the keyword arguments provided to the constructor.
     """
-    message = _("An unknown exception occurred.")
+    message: str | None = _("An unknown exception occurred.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         try:
-            super().__init__(self.message % kwargs)
-            self.msg = self.message % kwargs
+            # Legacy subclasses accept None; formatting then follows the
+            # existing exception-handling path below.
+            super().__init__(cast(str, self.message) % kwargs)
+            self.msg = cast(str, self.message) % kwargs
         except Exception:
             with excutils.save_and_reraise_exception() as ctxt:
                 if not self.use_fatal_exceptions():
@@ -42,10 +47,10 @@ class NeutronException(Exception):
                     # at least get the core message out if something happened
                     super().__init__(self.message)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.msg
 
-    def use_fatal_exceptions(self):
+    def use_fatal_exceptions(self) -> bool:
         """Is the instance using fatal exceptions.
 
         :returns: Always returns False.
@@ -182,7 +187,7 @@ class NetworkInUse(InUse):
     message = _("Unable to complete operation on network %(net_id)s. "
                 "%(reason)s.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         if 'reason' not in kwargs:
             kwargs['reason'] = _("There are one or more ports still in use "
                                  "on the network")
@@ -203,7 +208,7 @@ class SubnetInUse(InUse):
     message = _("Unable to complete operation on subnet %(subnet_id)s: "
                 "%(reason)s.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         if 'reason' not in kwargs:
             kwargs['reason'] = _("One or more ports have an IP allocation "
                                  "from this subnet")
@@ -223,7 +228,7 @@ class SubnetPoolInUse(InUse):
     message = _("Unable to complete operation on subnet pool "
                 "%(subnet_pool_id)s. %(reason)s.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         if 'reason' not in kwargs:
             kwargs['reason'] = _("Two or more concurrent subnets allocated")
         super().__init__(**kwargs)
@@ -394,7 +399,7 @@ class SubnetMismatchForPort(BadRequest):
 class Invalid(NeutronException):
     """A generic base class for invalid errors."""
 
-    def __init__(self, message=None):
+    def __init__(self, message: str | None = None) -> None:
         self.message = message
         super().__init__()
 
@@ -484,7 +489,7 @@ class NetworkTunnelRangeError(NeutronException):
     message = _("Invalid network tunnel range: "
                 "'%(tunnel_range)s' - %(error)s.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         # Convert tunnel_range tuple to 'start:end' format for display
         if isinstance(kwargs['tunnel_range'], tuple):
             kwargs['tunnel_range'] = "%d:%d" % kwargs['tunnel_range']
@@ -517,7 +522,9 @@ class MultipleExceptions(Exception):
     from this class.
     """
 
-    def __init__(self, exceptions, *args, **kwargs):
+    def __init__(
+        self, exceptions: Iterable[Exception], *args: object, **kwargs: object
+    ) -> None:
         """Create a new instance wrapping the exceptions.
 
         :param exceptions: The inner exceptions this instance is composed of.
@@ -547,7 +554,7 @@ class InvalidServiceType(InvalidInput):
 class NetworkVlanRangeError(NeutronException):
     message = _("Invalid network VLAN range: '%(vlan_range)s' - '%(error)s'.")
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: object) -> None:
         # Convert vlan_range tuple to 'start:end' format for display
         if isinstance(kwargs['vlan_range'], tuple):
             kwargs['vlan_range'] = "%d:%d" % kwargs['vlan_range']
@@ -665,7 +672,7 @@ class DuplicatedExtension(NeutronException):
 
 
 class DriverCallError(MultipleExceptions):
-    def __init__(self, exc_list=None):
+    def __init__(self, exc_list: Iterable[Exception] | None = None) -> None:
         super().__init__(exc_list or [])
 
 
@@ -815,7 +822,7 @@ class PortBindingError(NeutronException):
 
 
 class ProcessExecutionError(RuntimeError):
-    def __init__(self, message, returncode):
+    def __init__(self, message: str, returncode: int) -> None:
         super().__init__(message)
         self.returncode = returncode
 
