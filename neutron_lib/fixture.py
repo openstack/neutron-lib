@@ -401,7 +401,8 @@ class OpenFixture(fixtures.Fixture):
         def replacement_open(
             name: _OpenFile, *args: Any, **kwargs: Any
         ) -> IO[Any]:
-            method = self.mock_open if name == self.path else self._orig_open
+            method: Callable[..., IO[Any]] = (
+                self.mock_open if name == self.path else self._orig_open)
             return method(name, *args, **kwargs)
 
         self._patch = mock.patch('builtins.open', new=replacement_open)

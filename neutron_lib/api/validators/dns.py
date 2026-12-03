@@ -100,11 +100,12 @@ def _validate_dns_name_with_dns_domain(
 
 
 def _get_dns_domain_config() -> str:
-    if not cfg.CONF.dns_domain:
+    dns_domain: str | None = cfg.CONF.dns_domain
+    if not dns_domain:
         return ''
-    if cfg.CONF.dns_domain.endswith('.'):
-        return cfg.CONF.dns_domain
-    return f'{cfg.CONF.dns_domain}.'
+    if dns_domain.endswith('.'):
+        return dns_domain
+    return f'{dns_domain}.'
 
 
 def _get_request_dns_name(dns_name: str) -> str:

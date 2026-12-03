@@ -125,6 +125,7 @@ disallow_incomplete_defs = true
 extra_checks = true
 strict_equality = true
 warn_redundant_casts = true
+warn_return_any = true
 warn_unused_ignores = true
 enable_error_code = [
     "deprecated",
