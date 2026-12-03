@@ -149,6 +149,10 @@ disallow_any_generics = true
 [tool.ruff]
 line-length = 79
 
+[tool.ruff.format]
+quote-style = "preserve"
+docstring-code-format = true
+
 [tool.ruff.lint]
 select = ["C90", "E", "F", "G", "S", "UP", "W"]
 preview = true
