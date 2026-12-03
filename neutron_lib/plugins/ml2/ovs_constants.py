@@ -214,6 +214,7 @@ EXTENSION_DRIVER_TYPE = 'ovs'
 # ovs datapath types
 OVS_DATAPATH_SYSTEM = 'system'
 OVS_DATAPATH_NETDEV = 'netdev'
+OVS_DATAPATH_DOCA = 'doca'
 OVS_DPDK_VHOST_USER = 'dpdkvhostuser'
 OVS_DPDK_VHOST_USER_CLIENT = 'dpdkvhostuserclient'
 OVS_DPDK = 'dpdk'
