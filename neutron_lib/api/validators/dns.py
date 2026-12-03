@@ -20,7 +20,9 @@ from neutron_lib import constants
 from neutron_lib.db import constants as db_constants
 
 
-def _validate_dns_format(data, max_len=db_constants.FQDN_FIELD_SIZE):
+def _validate_dns_format(
+    data: str, max_len: int = db_constants.FQDN_FIELD_SIZE
+) -> str | None:
     # NOTE: An individual name regex instead of an entire FQDN was used
     # because its easier to make correct. The logic should validate that the
     # dns_name matches RFC 1123 (section 2.1) and RFC 952.
@@ -57,7 +59,9 @@ def _validate_dns_format(data, max_len=db_constants.FQDN_FIELD_SIZE):
     return None
 
 
-def _validate_dns_name_with_dns_domain(request_dns_name, dns_domain):
+def _validate_dns_name_with_dns_domain(
+    request_dns_name: str, dns_domain: str
+) -> str | None:
     # If a PQDN was passed, make sure the FQDN that will be generated is of
     # legal size
     higher_labels = dns_domain
@@ -94,7 +98,7 @@ def _validate_dns_name_with_dns_domain(request_dns_name, dns_domain):
     return None
 
 
-def _get_dns_domain_config():
+def _get_dns_domain_config() -> str:
     if not cfg.CONF.dns_domain:
         return ''
     if cfg.CONF.dns_domain.endswith('.'):
@@ -102,7 +106,7 @@ def _get_dns_domain_config():
     return f'{cfg.CONF.dns_domain}.'
 
 
-def _get_request_dns_name(dns_name):
+def _get_request_dns_name(dns_name: str) -> str:
     dns_domain = _get_dns_domain_config()
     if (dns_domain and dns_domain != constants.DNS_DOMAIN_DEFAULT):
         # If CONF.dns_domain is the default value 'openstacklocal',
@@ -111,7 +115,9 @@ def _get_request_dns_name(dns_name):
     return ''
 
 
-def validate_dns_name(data, max_len=db_constants.FQDN_FIELD_SIZE):
+def validate_dns_name(
+    data: str, max_len: int = db_constants.FQDN_FIELD_SIZE
+) -> str | None:
     """Validate DNS name.
 
     This method validates dns name and also needs to have dns_domain in config
@@ -135,7 +141,9 @@ def validate_dns_name(data, max_len=db_constants.FQDN_FIELD_SIZE):
     return None
 
 
-def validate_fip_dns_name(data, max_len=db_constants.FQDN_FIELD_SIZE):
+def validate_fip_dns_name(
+    data: str, max_len: int = db_constants.FQDN_FIELD_SIZE
+) -> str | None:
     """Validate DNS name for floating IP.
 
     :param data: The data to validate.
@@ -165,7 +173,9 @@ def validate_fip_dns_name(data, max_len=db_constants.FQDN_FIELD_SIZE):
     return None
 
 
-def validate_dns_domain(data, max_len=db_constants.FQDN_FIELD_SIZE):
+def validate_dns_domain(
+    data: str, max_len: int = db_constants.FQDN_FIELD_SIZE
+) -> str | None:
     """Validate DNS domain.
 
     :param data: The data to validate.

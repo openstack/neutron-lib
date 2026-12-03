@@ -11,9 +11,11 @@
 #    under the License.
 
 import collections
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 import functools
 import inspect
 import re
+from typing import cast, SupportsFloat, SupportsIndex, SupportsInt, TypeVar
 import unicodedata
 
 import netaddr
@@ -42,7 +44,16 @@ _HEX_ELEM = constants.HEX_ELEM
 MAC_PATTERN = f"^{_HEX_ELEM}[aceACE02468](:{_HEX_ELEM}{{2}}){{5}}$"
 
 
-def _is_printable(char):
+# Validator inputs and key specs contain arbitrary, not-yet-validated API
+# values. Individual validators narrow these values at runtime. A validator
+# returns None on success (and a liter of strings on failure) rather than a
+# boolean, so we can't use a type guard and callers must use casts.
+Validator = Callable[..., str | None]
+KeySpecs = dict[str, dict[str, object]]
+_T = TypeVar("_T")
+
+
+def _is_printable(char: str) -> bool:
     """determine if a unicode code point is printable.
 
     This checks if the character is either "other" (mostly control
@@ -56,7 +67,7 @@ def _is_printable(char):
             (not category.startswith("Z") or category == "Zs"))
 
 
-def _get_all_chars():
+def _get_all_chars() -> Iterator[str]:
     for i in range(0xFFFF):
         yield chr(i)
 
@@ -68,7 +79,7 @@ def _get_all_chars():
 # empty string is tested. Otherwise it is not deterministic which
 # constraint fails and this causes issues for some unittests when
 # PYTHONHASHSEED is set randomly.
-def _build_regex_range(ws=True, invert=False):
+def _build_regex_range(ws: bool = True, invert: bool = False) -> str:
     """Build a range regex for a set of characters in utf8.
 
     This builds a valid range regex for characters in utf8 by
@@ -92,7 +103,7 @@ def _build_regex_range(ws=True, invert=False):
     # it out with B-B. While the later seems to work, it's kind of bad form.
     last_added = None
 
-    def valid_char(char):
+    def valid_char(char: str) -> bool:
         if ws:
             result = _is_printable(char)
         else:
@@ -111,12 +122,12 @@ def _build_regex_range(ws=True, invert=False):
                 last_added = c
             in_range = True
         else:
-            if in_range and last != last_added:
+            if in_range and last is not None and last != last_added:
                 regex += "-" + re.escape(last)
             in_range = False
         last = c
-    if in_range:
-        regex += "-" + re.escape(last)
+    if in_range and last is not None:
+        regex += "-" + (re.escape(last) or '')
     return regex
 
 
@@ -129,7 +140,9 @@ valid_name_regex = (
         _build_regex_range(ws=False, invert=True)))
 
 
-def _verify_dict_keys(expected_keys, target_dict, strict=True):
+def _verify_dict_keys(
+    expected_keys: Iterable[str], target_dict: object, strict: bool = True
+) -> str | None:
     """Verify expected keys in a dictionary.
 
     :param expected_keys: A list of keys expected to be present.
@@ -162,7 +175,7 @@ def _verify_dict_keys(expected_keys, target_dict, strict=True):
     return None
 
 
-def _collect_duplicates(data_list):
+def _collect_duplicates(data_list: Iterable[_T]) -> list[_T]:
     """Collects duplicate items from a list and returns them.
 
     :param data_list: A list of items to check for duplicates. The list may
@@ -180,7 +193,7 @@ def _collect_duplicates(data_list):
     return dups
 
 
-def is_attr_set(attribute):
+def is_attr_set(attribute: object) -> bool:
     """Determine if an attribute value is set.
 
     :param attribute: The attribute value to check.
@@ -191,7 +204,13 @@ def is_attr_set(attribute):
                 attribute is constants.ATTR_NOT_SPECIFIED)
 
 
-def _validate_list_of_items(item_validator, data, *args, **kwargs):
+def _validate_list_of_items(
+    item_validator: Callable[..., str | None],
+    data: object,
+    *args: object,
+    **kwargs: object,
+) -> str | None:
+    msg: str | None
     if not isinstance(data, list):
         msg = _("'%s' is not a list") % data
         return msg
@@ -210,19 +229,28 @@ def _validate_list_of_items(item_validator, data, *args, **kwargs):
     return None
 
 
-def _validate_list_of_items_non_empty(item_validator, data, *args, **kwargs):
+def _validate_list_of_items_non_empty(
+    item_validator: Callable[..., str | None],
+    data: object,
+    *args: object,
+    **kwargs: object,
+) -> str | None:
     res = _validate_list_of_items(item_validator, data, *args, **kwargs)
 
     if res is not None:
         return res
 
-    if len(data) == 0:
+    if len(cast(list[object], data)) == 0:
         msg = _("List should not be empty")
         return msg
     return None
 
 
-def validate_values(data, valid_values=None, valid_values_display=None):
+def validate_values(
+    data: object,
+    valid_values: Container[object] | None = None,
+    valid_values_display: str | None = None,
+) -> str | None:
     """Validate that the provided 'data' is within 'valid_values'.
 
     :param data: The data to check within valid_values.
@@ -270,7 +298,9 @@ def validate_values(data, valid_values=None, valid_values_display=None):
     return None
 
 
-def validate_not_empty_string_or_none(data, max_len=None):
+def validate_not_empty_string_or_none(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a non-empty string or None.
 
     :param data: The data to validate.
@@ -284,7 +314,9 @@ def validate_not_empty_string_or_none(data, max_len=None):
     return None
 
 
-def validate_not_empty_string(data, max_len=None):
+def validate_not_empty_string(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a non-empty/non-blank string.
 
     :param data: The data to validate.
@@ -295,14 +327,16 @@ def validate_not_empty_string(data, max_len=None):
     msg = validate_string(data, max_len=max_len)
     if msg:
         return msg
-    if not data.strip():
+    if not cast(str, data).strip():
         msg = "'%s' Blank strings are not permitted"
         LOG.debug(msg, data)
         return _(msg) % data
     return None
 
 
-def validate_string_or_none(data, max_len=None):
+def validate_string_or_none(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a string or None.
 
     :param data: The data to validate.
@@ -315,7 +349,7 @@ def validate_string_or_none(data, max_len=None):
     return None
 
 
-def validate_string(data, max_len=None):
+def validate_string(data: object, max_len: int | None = None) -> str | None:
     """Validate data is a string object optionally capping it length.
 
     :param data: The data to validate.
@@ -342,7 +376,9 @@ _validate_list_of_unique_strings = functools.partial(_validate_list_of_items,
 
 
 # NOTE(boden): stubbed out for docstring comments.
-def validate_list_of_unique_strings(data, max_len=None):
+def validate_list_of_unique_strings(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a list of unique strings.
 
     :param data: The data to validate.
@@ -353,7 +389,9 @@ def validate_list_of_unique_strings(data, max_len=None):
     return _validate_list_of_unique_strings(data, max_len=max_len)
 
 
-def validate_oneline_not_empty_string(data, max_len=None):
+def validate_oneline_not_empty_string(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a non-empty string without newline character.
 
     :param data: The data to validate.
@@ -364,14 +402,16 @@ def validate_oneline_not_empty_string(data, max_len=None):
     msg = validate_not_empty_string(data, max_len=max_len)
     if msg:
         return msg
-    if len(data.splitlines()) > 1:
+    if len(cast(str, data).splitlines()) > 1:
         msg = "Multi-line string is not allowed: '%s'"
         LOG.debug(msg, data)
         return _(msg) % data
     return None
 
 
-def validate_oneline_not_empty_string_or_none(data, max_len=None):
+def validate_oneline_not_empty_string_or_none(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a non-empty string without newline character or None.
 
     :param data: The data to validate.
@@ -385,7 +425,9 @@ def validate_oneline_not_empty_string_or_none(data, max_len=None):
     return None
 
 
-def validate_name_string(data, max_len=None):
+def validate_name_string(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a valid name string object.
 
     :param data: The data to validate.
@@ -399,7 +441,7 @@ def validate_name_string(data, max_len=None):
         return msg
 
     try:
-        if re.search(valid_name_regex, data):
+        if re.search(valid_name_regex, cast(str, data)):
             return None
     except TypeError:
         # The name must be string type. If data isn't string type,
@@ -410,7 +452,9 @@ def validate_name_string(data, max_len=None):
     return _(msg) % data
 
 
-def validate_name_string_or_none(data, max_len=None):
+def validate_name_string_or_none(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a name string or None.
 
     :param data: The data to validate.
@@ -423,7 +467,9 @@ def validate_name_string_or_none(data, max_len=None):
     return None
 
 
-def validate_not_empty_name_string(data, max_len=None):
+def validate_not_empty_name_string(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a non-empty/non-blank name string.
 
     :param data: The data to validate.
@@ -442,7 +488,9 @@ def validate_not_empty_name_string(data, max_len=None):
     return None
 
 
-def validate_name_string_not_default(data, max_len=None):
+def validate_name_string_not_default(
+    data: object, max_len: int | None = None
+) -> str | None:
     """Validate data is a valid name string and not 'default'.
 
     :param data: The data to validate.
@@ -457,12 +505,12 @@ def validate_name_string_not_default(data, max_len=None):
     msg = validate_name_string(data, max_len=max_len)
     if msg:
         return msg
-    if data.lower() == "default":
+    if cast(str, data).lower() == "default":
         raise sg_exc.SecurityGroupDefaultAlreadyExists()
     return None
 
 
-def validate_boolean(data, valid_values=None):
+def validate_boolean(data: object, valid_values: object = None) -> str | None:
     """Validate data is a python bool compatible object.
 
     :param data: The data to validate.
@@ -479,7 +527,9 @@ def validate_boolean(data, valid_values=None):
     return None
 
 
-def validate_integer(data, valid_values=None):
+def validate_integer(
+    data: object, valid_values: Container[object] | None = None
+) -> str | None:
     """This function validates if the data is an integer.
 
     It checks both number or string provided to validate it's an
@@ -498,8 +548,8 @@ def validate_integer(data, valid_values=None):
 
     msg = "'%s' is not an integer"
     try:
-        fl_n = float(data)
-        int_n = int(data)
+        fl_n = float(cast(str | bytes | SupportsFloat | SupportsIndex, data))
+        int_n = int(cast(str | bytes | SupportsInt | SupportsIndex, data))
     except (ValueError, TypeError, OverflowError):
         LOG.debug(msg, data)
         return _(msg) % data
@@ -515,7 +565,9 @@ def validate_integer(data, valid_values=None):
     return None
 
 
-def validate_integer_or_none(data, valid_values=None):
+def validate_integer_or_none(
+    data: object, valid_values: Container[object] | None = None
+) -> str | None:
     """Validate data is an integer or None.
 
     :param data: The data to validate.
@@ -528,7 +580,9 @@ def validate_integer_or_none(data, valid_values=None):
     return None
 
 
-def validate_range(data, valid_values=None):
+def validate_range(
+    data: object, valid_values: Sequence[int | None] | None = None
+) -> str | None:
     """Check that integer value is within a range provided.
 
     Test is inclusive. Allows either limit to be ignored, to allow
@@ -543,10 +597,10 @@ def validate_range(data, valid_values=None):
         a human readable message as to why validation failed.
     """
 
-    min_value = valid_values[0]
-    max_value = valid_values[1]
+    min_value = cast(Sequence[int | None], valid_values)[0]
+    max_value = cast(Sequence[int | None], valid_values)[1]
     try:
-        data = int(data)
+        data = int(cast(str | bytes | SupportsInt | SupportsIndex, data))
     except (ValueError, TypeError):
         msg = "'%s' is not an integer"
         LOG.debug(msg, data)
@@ -564,7 +618,9 @@ def validate_range(data, valid_values=None):
     return None
 
 
-def validate_range_or_none(data, valid_values=None):
+def validate_range_or_none(
+    data: object, valid_values: Sequence[int | None] | None = None
+) -> str | None:
     """Check that the provided value is none or a ranged integer"""
 
     if data is not None:
@@ -572,7 +628,7 @@ def validate_range_or_none(data, valid_values=None):
     return None
 
 
-def validate_no_whitespace(data):
+def validate_no_whitespace(data: str) -> str:
     """Validates that input has no whitespace.
 
     :param data: The data to validate. Must be a python string type suitable
@@ -587,7 +643,9 @@ def validate_no_whitespace(data):
     return data
 
 
-def validate_mac_address(data, valid_values=None):
+def validate_mac_address(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a MAC address.
 
     :param data: The data to validate.
@@ -596,12 +654,12 @@ def validate_mac_address(data, valid_values=None):
         readable message as to why validation failed.
     """
     try:
-        valid_mac = netaddr.valid_mac(validate_no_whitespace(data))
+        valid_mac = netaddr.valid_mac(validate_no_whitespace(cast(str, data)))
     except Exception:
         valid_mac = False
 
     if valid_mac:
-        valid_mac = (netaddr.EUI(data) not in
+        valid_mac = (netaddr.EUI(cast(str, data)) not in
                      map(netaddr.EUI, constants.INVALID_MAC_ADDRESSES))
     # TODO(arosen): The code in this file should be refactored
     # so it catches the correct exceptions. validate_no_whitespace
@@ -613,7 +671,9 @@ def validate_mac_address(data, valid_values=None):
     return None
 
 
-def validate_mac_address_or_none(data, valid_values=None):
+def validate_mac_address_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a MAC address if the data isn't None.
 
     :param data: The data to validate.
@@ -626,7 +686,9 @@ def validate_mac_address_or_none(data, valid_values=None):
     return None
 
 
-def validate_ip_address(data, valid_values=None):
+def validate_ip_address(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is an IP address.
 
     :param data: The data to validate.
@@ -634,12 +696,14 @@ def validate_ip_address(data, valid_values=None):
     :returns: None if data is an IP address, otherwise a human readable
         message indicating why data isn't an IP address.
     """
+    msg: str | None
     if data is None:
         msg = "'None' is not a valid IP address"
         LOG.debug(msg)
         return _(msg)
     msg = None
-    msg_data = data
+    msg_data: object = data
+    data = cast(str, data)
     try:
         try:
             # netaddr.core.ZEROFILL is only applicable to IPv4.
@@ -681,7 +745,9 @@ def validate_ip_address(data, valid_values=None):
     return msg
 
 
-def _validate_any_key_spec(data, key_specs=None):
+def _validate_any_key_spec(
+    data: object, key_specs: Iterable[KeySpecs] | None = None
+) -> str | None:
     """Validate a dict matches at least 1 key spec.
 
     :param data: The dict to validate.
@@ -691,7 +757,7 @@ def _validate_any_key_spec(data, key_specs=None):
         a message is returned indicating data could not be matched with any
         of the key_specs.
     """
-    for spec in key_specs:
+    for spec in cast(Iterable[KeySpecs], key_specs):
         if validate_dict(data, spec) is None:
             return None
     msg = "No valid key specs matched for: %s"
@@ -699,7 +765,9 @@ def _validate_any_key_spec(data, key_specs=None):
     return _(msg) % data
 
 
-def validate_any_key_specs_or_none(data, key_specs=None):
+def validate_any_key_specs_or_none(
+    data: object, key_specs: Iterable[KeySpecs] | None = None
+) -> None:
     """Validate each dict in a list matches at least 1 key_spec.
 
     :param data: The list of dicts to validate.
@@ -712,7 +780,7 @@ def validate_any_key_specs_or_none(data, key_specs=None):
     if data is None:
         return
 
-    def dict_validator(data_dict):
+    def dict_validator(data_dict: object) -> None:
         msg = _validate_any_key_spec(data_dict, key_specs=key_specs)
         if msg:
             raise n_exc.InvalidInput(error_message=msg)
@@ -722,7 +790,7 @@ def validate_any_key_specs_or_none(data, key_specs=None):
         raise n_exc.InvalidInput(error_message=msg)
 
 
-def validate_ip_pools(data, valid_values=None):
+def validate_ip_pools(data: object, valid_values: object = None) -> str | None:
     """Validate that start and end IP addresses are present.
 
     In addition to this the IP addresses will also be validated.
@@ -733,6 +801,7 @@ def validate_ip_pools(data, valid_values=None):
     :returns: None if data is a valid list of IP pools, otherwise a message
         indicating why the data is invalid.
     """
+    msg: str | None
     if not isinstance(data, list):
         msg = "Invalid data format for IP pool: '%s'"
         LOG.debug(msg, data)
@@ -750,7 +819,9 @@ def validate_ip_pools(data, valid_values=None):
     return None
 
 
-def validate_fixed_ips(data, valid_values=None):
+def validate_fixed_ips(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a list of fixed IP dicts.
 
     In addition this function validates the ip_address and subnet_id
@@ -761,6 +832,7 @@ def validate_fixed_ips(data, valid_values=None):
     :returns: None if data is a valid list of fixed IP dicts. Otherwise a
         human readable message is returned indicating why validation failed.
     """
+    msg: str | None
     if not isinstance(data, list):
         msg = "Invalid data format for fixed IP: '%s'"
         LOG.debug(msg, data)
@@ -792,7 +864,9 @@ def validate_fixed_ips(data, valid_values=None):
     return None
 
 
-def validate_nameservers(data, valid_values=None):
+def validate_nameservers(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate a list of unique IP addresses.
 
     :param data: The data to validate.
@@ -800,6 +874,7 @@ def validate_nameservers(data, valid_values=None):
     :returns: None if data is a list of valid IP addresses, otherwise
         a human readable message is returned indicating why validation failed.
     """
+    msg: str | None
     if not hasattr(data, '__iter__'):
         msg = "Invalid data format for nameserver: '%s'"
         LOG.debug(msg, data)
@@ -826,7 +901,9 @@ def validate_nameservers(data, valid_values=None):
     return None
 
 
-def validate_hostroutes(data, valid_values=None):
+def validate_hostroutes(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate a list of unique host route dicts.
 
     :param data: The data to validate. To be valid it must be a list like
@@ -836,6 +913,7 @@ def validate_hostroutes(data, valid_values=None):
     :returns: None if data is a valid list of unique host route dicts,
         otherwise a human readable message indicating why validation failed.
     """
+    msg: str | None
     if not isinstance(data, list):
         msg = "Invalid data format for hostroute: '%s'"
         LOG.debug(msg, data)
@@ -861,7 +939,9 @@ def validate_hostroutes(data, valid_values=None):
     return None
 
 
-def validate_ip_address_or_none(data, valid_values=None):
+def validate_ip_address_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is an IP address or None.
 
     :param data: The data to validate.
@@ -874,7 +954,9 @@ def validate_ip_address_or_none(data, valid_values=None):
     return None
 
 
-def validate_ip_or_subnet_or_none(data, valid_values=None):
+def validate_ip_or_subnet_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is an IP address, a valid IP subnet string, or None.
 
     :param data: The data to validate.
@@ -891,7 +973,7 @@ def validate_ip_or_subnet_or_none(data, valid_values=None):
     return None
 
 
-def validate_subnet(data, valid_values=None):
+def validate_subnet(data: object, valid_values: object = None) -> str | None:
     """Validate data is an IP network subnet string.
 
     :param data: The data to validate.
@@ -900,10 +982,11 @@ def validate_subnet(data, valid_values=None):
         readable message as to why data is invalid.
     """
     try:
-        net = netaddr.IPNetwork(validate_no_whitespace(data))
+        net = netaddr.IPNetwork(validate_no_whitespace(cast(str, data)))
         # TODO(ihar): remove this explicit check when the minimal version of
         # netaddr is 1.0.0 that enforces the input format more strictly
-        if '/' not in data or (net.version == 4 and str(net) != data):
+        if ('/' not in cast(str, data) or
+                (net.version == 4 and str(net) != data)):
             raise n_exc.InvalidInput
     except Exception:
         msg = "'%s' is not a valid IP subnet"
@@ -912,7 +995,9 @@ def validate_subnet(data, valid_values=None):
     return None
 
 
-def validate_route_cidr(data, valid_values=None):
+def validate_route_cidr(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a proper CIDR string.
 
     :param data: The data to validate.
@@ -922,10 +1007,10 @@ def validate_route_cidr(data, valid_values=None):
     """
     msg = "'%s' is not a valid CIDR"
     try:
-        net = netaddr.IPNetwork(validate_no_whitespace(data))
+        net = netaddr.IPNetwork(validate_no_whitespace(cast(str, data)))
         # TODO(ihar): remove this explicit check when the minimal version of
         # netaddr is 1.0.0 that enforces the input format more strictly
-        if '/' not in data or (net.network != net.ip):
+        if '/' not in cast(str, data) or (net.network != net.ip):
             raise n_exc.InvalidInput
         if net.is_loopback():
             msg = "'%s' is not a routable CIDR"
@@ -936,7 +1021,9 @@ def validate_route_cidr(data, valid_values=None):
     return None
 
 
-def validate_subnet_or_none(data, valid_values=None):
+def validate_subnet_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a valid subnet address string or None.
 
     :param data: The data to validate.
@@ -954,7 +1041,9 @@ _validate_subnet_list = functools.partial(_validate_list_of_items,
 
 
 # NOTE(boden): subbed out for docstring comments.
-def validate_subnet_list(data, valid_values=None):
+def validate_subnet_list(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a list of subnet dicts.
 
     :param data: The data to validate.
@@ -965,7 +1054,9 @@ def validate_subnet_list(data, valid_values=None):
     return _validate_subnet_list(data, valid_values)
 
 
-def validate_subnet_list_or_none(data, key_specs=None):
+def validate_subnet_list_or_none(
+    data: object, key_specs: KeySpecs | None = None
+) -> str | None:
     """Validate data is a list of subnet dicts or None.
 
     :param data: The data to validate.
@@ -978,7 +1069,9 @@ def validate_subnet_list_or_none(data, key_specs=None):
     return None
 
 
-def validate_regex(data, valid_values=None):
+def validate_regex(
+    data: object, valid_values: str | re.Pattern[str] | None = None
+) -> str | None:
     """Validate data is matched against a regex.
 
     :param data: The data to validate.
@@ -988,7 +1081,8 @@ def validate_regex(data, valid_values=None):
         human readable message as to why data is invalid.
     """
     try:
-        if re.match(valid_values, data):
+        if re.match(cast(str | re.Pattern[str], valid_values),
+                    cast(str, data)):
             return None
     except TypeError:
         pass
@@ -998,7 +1092,9 @@ def validate_regex(data, valid_values=None):
     return _(msg) % data
 
 
-def validate_regex_or_none(data, valid_values=None):
+def validate_regex_or_none(
+    data: object, valid_values: str | re.Pattern[str] | None = None
+) -> str | None:
     """Validate data is None or matched against a regex.
 
     :param data: The data to validate.
@@ -1012,7 +1108,9 @@ def validate_regex_or_none(data, valid_values=None):
     return None
 
 
-def validate_list_of_regex_or_none(data, valid_values=None):
+def validate_list_of_regex_or_none(
+    data: object, valid_values: str | re.Pattern[str] | None = None
+) -> str | None:
     """Validate data is None or a list of items matching regex.
 
     :param data: A list of data to validate.
@@ -1026,7 +1124,9 @@ def validate_list_of_regex_or_none(data, valid_values=None):
     return None
 
 
-def validate_subnetpool_id(data, valid_values=None):
+def validate_subnetpool_id(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is valid subnet pool ID.
 
     :param data: The data to validate.
@@ -1039,7 +1139,9 @@ def validate_subnetpool_id(data, valid_values=None):
     return None
 
 
-def validate_subnetpool_id_or_none(data, valid_values=None):
+def validate_subnetpool_id_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is valid subnet pool ID or None.
 
     :param data: The data to validate.
@@ -1052,7 +1154,7 @@ def validate_subnetpool_id_or_none(data, valid_values=None):
     return None
 
 
-def validate_uuid(data, valid_values=None):
+def validate_uuid(data: object, valid_values: object = None) -> str | None:
     """Validate data is UUID like.
 
     :param data: The data to validate.
@@ -1067,7 +1169,9 @@ def validate_uuid(data, valid_values=None):
     return None
 
 
-def validate_uuid_or_none(data, valid_values=None):
+def validate_uuid_or_none(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is UUID like or None.
 
     :param data: The data to validate.
@@ -1085,7 +1189,9 @@ _validate_uuid_list = functools.partial(_validate_list_of_items,
 
 
 # NOTE(boden): subbed out for docstring comments.
-def validate_uuid_list(data, valid_values=None):
+def validate_uuid_list(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a list of UUID like values.
 
     :param data: The data to validate.
@@ -1096,7 +1202,9 @@ def validate_uuid_list(data, valid_values=None):
     return _validate_uuid_list(data, valid_values)
 
 
-def _extract_validator(key_validator):
+def _extract_validator(
+    key_validator: dict[str, object],
+) -> tuple[str, Validator, object] | tuple[None, None, None]:
     # Find validator function in key validation spec
     #
     # TODO(salv-orlando): Structure of dict attributes should be improved
@@ -1113,9 +1221,12 @@ def _extract_validator(key_validator):
     return None, None, None
 
 
-def _validate_dict_item(key, key_validator, data):
+def _validate_dict_item(
+    key: str, key_validator: dict[str, object], data: dict[str, object]
+) -> str | None:
     # Find conversion function, if any, and apply it
-    conv_func = key_validator.get('convert_to')
+    conv_func = cast(
+        Callable[[object], object] | None, key_validator.get('convert_to'))
     if conv_func:
         data[key] = conv_func(data.get(key))
     try:
@@ -1132,7 +1243,9 @@ def _validate_dict_item(key, key_validator, data):
     return None
 
 
-def validate_dict(data, key_specs=None):
+def validate_dict(
+    data: object, key_specs: KeySpecs | None = None
+) -> str | None:
     """Validate data is a dict optionally containing a specific set of keys.
 
     :param data: The data to validate.
@@ -1142,6 +1255,7 @@ def validate_dict(data, key_specs=None):
         Otherwise a human readable message is returned indicating why data is
         not valid.
     """
+    msg: str | None
     if not isinstance(data, dict):
         msg = "'%s' is not a dictionary"
         LOG.debug(msg, data)
@@ -1177,7 +1291,9 @@ def validate_dict(data, key_specs=None):
     return None
 
 
-def validate_dict_or_none(data, key_specs=None):
+def validate_dict_or_none(
+    data: object, key_specs: KeySpecs | None = None
+) -> str | None:
     """Validate data is None or a dict containing a specific set of keys.
 
     :param data: The data to validate.
@@ -1192,7 +1308,9 @@ def validate_dict_or_none(data, key_specs=None):
     return None
 
 
-def validate_dict_or_empty(data, key_specs=None):
+def validate_dict_or_empty(
+    data: object, key_specs: KeySpecs | None = None
+) -> str | None:
     """Validate data is {} or a dict containing a specific set of keys.
 
     :param data: The data to validate.
@@ -1207,7 +1325,9 @@ def validate_dict_or_empty(data, key_specs=None):
     return None
 
 
-def validate_dict_or_nodata(data, key_specs=None):
+def validate_dict_or_nodata(
+    data: object, key_specs: KeySpecs | None = None
+) -> str | None:
     """Validate no data or a dict containing a specific set of keys.
 
     :param data: The data to validate. May be None.
@@ -1222,7 +1342,9 @@ def validate_dict_or_nodata(data, key_specs=None):
     return None
 
 
-def validate_non_negative(data, valid_values=None):
+def validate_non_negative(
+    data: object, valid_values: object = None
+) -> str | None:
     """Validate data is a positive int.
 
     :param data: The data to validate
@@ -1231,7 +1353,7 @@ def validate_non_negative(data, valid_values=None):
         readable message as to why data is invalid.
     """
     try:
-        data = int(data)
+        data = int(cast(str | bytes | SupportsInt | SupportsIndex, data))
     except (ValueError, TypeError):
         msg = "'%s' is not an integer"
         LOG.debug(msg, data)
@@ -1244,7 +1366,9 @@ def validate_non_negative(data, valid_values=None):
     return None
 
 
-def validate_port_range_or_none(data, valid_values=None):
+def validate_port_range_or_none(
+    data: object, valid_values: Sequence[int] | None = None
+) -> str | None:
     """Validate data is a range of TCP/UDP port numbers
 
     :param data: The data to validate
@@ -1270,7 +1394,8 @@ def validate_port_range_or_none(data, valid_values=None):
             msg = "Port range must be two integers separated by a colon"
             LOG.debug(msg)
             return _(msg)
-        if not netutils.is_valid_port(p):
+        # oslo.utils accepts numeric strings, despite its int-only annotation.
+        if not netutils.is_valid_port(p):  # type: ignore[arg-type]
             msg = "Invalid port: %s"
             LOG.debug(msg, p)
             return _(msg) % p
@@ -1285,7 +1410,7 @@ def validate_port_range_or_none(data, valid_values=None):
     return None
 
 
-def validate_subports(data, valid_values=None):
+def validate_subports(data: object, valid_values: object = None) -> str | None:
     """Validate data is a list of subnet port dicts.
 
     :param data: The data to validate.
@@ -1347,7 +1472,9 @@ def validate_subports(data, valid_values=None):
     return None
 
 
-def validate_service_plugin_type(data, valid_values=None):
+def validate_service_plugin_type(
+    data: object, valid_values: object = None
+) -> None:
     """Validates data is a valid service plugin.
 
     :param data: The service plugin type to validate.
@@ -1361,7 +1488,9 @@ def validate_service_plugin_type(data, valid_values=None):
         raise n_exc.InvalidServiceType(service_type=data)
 
 
-def validate_subnet_service_types(service_types, valid_values=None):
+def validate_subnet_service_types(
+    service_types: object, valid_values: object = None
+) -> None:
     if service_types:
         if not isinstance(service_types, list):
             raise exc.HTTPBadRequest(
@@ -1390,7 +1519,9 @@ def validate_subnet_service_types(service_types, valid_values=None):
                         "separate list item.") % service_type)
 
 
-def validate_ethertype(ethertype, valid_values=None):
+def validate_ethertype(
+    ethertype: object, valid_values: object = None
+) -> str | None:
     """Validates ethertype is a valid ethertype.
 
     :param ethertype: Ethertype to validate.
@@ -1439,7 +1570,10 @@ def validate_ethertype(ethertype, valid_values=None):
     return _(msg) % msg_data
 
 
-def validate_list_of_dict_or_nodata(data, valid_values=None):
+def validate_list_of_dict_or_nodata(
+    data: object,
+    valid_values: dict[str, object] | None = None,
+) -> str | None:
     """Validate a list of dictionaries.
 
     :param data: The data to validate. The data could be an empty list or None.
@@ -1449,11 +1583,12 @@ def validate_list_of_dict_or_nodata(data, valid_values=None):
     """
     if data:
         return _validate_list_of_items(validate_dict_or_nodata, data,
-                                       **valid_values)
+                                       **cast(dict[str, object], valid_values))
     return None
 
 
 # Dictionary that maintains a list of validation functions
+validators: dict[str, Validator]
 validators = {'type:dict': validate_dict,
               'type:dict_or_none': validate_dict_or_none,
               'type:dict_or_empty': validate_dict_or_empty,
@@ -1504,16 +1639,18 @@ validators = {'type:dict': validate_dict,
               'type:integer_or_none': validate_integer_or_none,
               'type:list_of_unique_strings': validate_list_of_unique_strings,
               'type:list_of_any_key_specs_or_none':
-                  validate_any_key_specs_or_none,
+              validate_any_key_specs_or_none,
               'type:service_plugin_type': validate_service_plugin_type,
               'type:list_of_subnets_or_none': validate_subnet_list_or_none,
               'type:list_of_subnet_service_types':
-                  validate_subnet_service_types,
+              validate_subnet_service_types,
               'type:list_of_dict_or_nodata': validate_list_of_dict_or_nodata,
               }
 
 
-def validate_ip_not_multicast(data, valid_values=None):
+def validate_ip_not_multicast(
+    data: str, valid_values: object = None
+) -> str | None:
     """Validate IP is not a multicast address.
 
     :param data: The IP address to validate.
@@ -1532,7 +1669,9 @@ def validate_ip_not_multicast(data, valid_values=None):
     return None
 
 
-def validate_subnet_not_multicast(data, valid_values=None):
+def validate_subnet_not_multicast(
+    data: str, valid_values: object = None
+) -> str | None:
     """Validate IP subnet does not overlap with multicast ranges.
 
     :param data: The IP subnet to validate.
@@ -1566,7 +1705,9 @@ def validate_subnet_not_multicast(data, valid_values=None):
     return None
 
 
-def validate_mac_address_not_multicast(data, valid_values=None):
+def validate_mac_address_not_multicast(
+    data: str, valid_values: object = None
+) -> str | None:
     """Validate MAC address is not a multicast address.
 
     :param data: The MAC address to validate.
@@ -1594,18 +1735,21 @@ def validate_mac_address_not_multicast(data, valid_values=None):
 
 class UndefinedValidator(Exception):
 
-    def __init__(self, validator_name):
+    def __init__(self, validator_name: str) -> None:
         self.validator_name = validator_name
         self.message = _("Validator '%s' does not exist") % self.validator_name
 
 
-def _to_validation_type(validation_type):
+def _to_validation_type(validation_type: str) -> str:
     return (validation_type
             if validation_type.startswith('type:')
             else 'type:' + validation_type)
 
 
-def get_validator(validation_type, default=None):
+def get_validator(
+    validation_type: str,
+    default: _T | None = None,
+) -> Validator | _T | None:
     """Get a registered validator by type.
 
     :param validation_type: The type to retrieve the validator for.
@@ -1616,7 +1760,7 @@ def get_validator(validation_type, default=None):
     return validators.get(_to_validation_type(validation_type), default)
 
 
-def add_validator(validation_type, validator):
+def add_validator(validation_type: str, validator: Validator) -> None:
     """Dynamically add a validator.
 
     This can be used by clients to add their own, private validators, rather

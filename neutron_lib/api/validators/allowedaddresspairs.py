@@ -20,7 +20,10 @@ from neutron_lib.api import validators
 from neutron_lib.exceptions import allowedaddresspairs as exceptions
 
 
-def _validate_allowed_address_pairs(address_pairs, valid_values=None):
+def _validate_allowed_address_pairs(
+    address_pairs: object,
+    valid_values: object = None,
+) -> str | None:
     """Validates a list of allowed address pair dicts.
 
     Validation herein requires the caller to have registered the
