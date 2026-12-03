@@ -12,6 +12,8 @@
 
 from unittest import mock
 
+import sqlalchemy as sa
+
 from neutron_lib.objects import utils as obj_utils
 from neutron_lib.tests import _base as base
 
@@ -64,6 +66,29 @@ class TestUtils(base.BaseTestCase):
         fake_column = FakeColumn([4, 5])
         self.assertEqual([4, 5],
                          sorted(filter_obj.filter(fake_column)))
+
+    def test_filters_return_sql_expressions(self):
+        column = sa.column('name', sa.String())
+        cases = (
+            (obj_utils.StringContains('foo'), column.contains('foo')),
+            (obj_utils.StringStarts('foo'), column.startswith('foo')),
+            (obj_utils.StringEnds('foo'), column.endswith('foo')),
+            (obj_utils.NotIn(['foo', 'bar']), ~column.in_(['foo', 'bar'])),
+            (obj_utils.NotEqual('foo'), column != 'foo'),
+        )
+        for filter_obj, expected in cases:
+            with self.subTest(filter=type(filter_obj).__name__):
+                self.assertTrue(filter_obj.filter(column).compare(expected))
+
+    def test_get_updatable_field_values(self):
+        mock_class = mock.Mock()
+        mock_class.fields_no_update = ['id']
+        fields = {'id': 'uuid', 'name': 'name'}
+
+        updatable = obj_utils.get_updatable_fields(mock_class, fields)
+
+        self.assertEqual({'name': 'name'}, updatable)
+        self.assertEqual({'id': 'uuid', 'name': 'name'}, fields)
 
     def test_get_updatable_fields(self):
         mock_class = mock.Mock()

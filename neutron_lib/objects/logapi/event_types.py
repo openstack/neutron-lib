@@ -12,6 +12,10 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from collections.abc import Collection
+from typing import Any
+
+from oslo_versionedobjects import base
 from oslo_versionedobjects import fields as obj_fields
 
 from neutron_lib._i18n import _
@@ -19,11 +23,13 @@ from neutron_lib.services.logapi import constants as log_const
 
 
 class SecurityEvent(obj_fields.String):
-    def __init__(self, valid_values, **kwargs):
+    def __init__(self, valid_values: Collection[str]):
         self._valid_values = valid_values
-        super().__init__(**kwargs)
+        super().__init__()
 
-    def coerce(self, obj, attr, value):
+    def coerce(
+        self, obj: base.VersionedObject | None, attr: str, value: Any
+    ) -> str:
         if value not in self._valid_values:
             msg = (
                 _("Field value %(value)s is not in the list "
@@ -34,5 +40,5 @@ class SecurityEvent(obj_fields.String):
         return super().coerce(obj, attr, value)
 
 
-class SecurityEventField(obj_fields.AutoTypedField):
+class SecurityEventField(obj_fields.AutoTypedField[str]):
     AUTO_TYPE = SecurityEvent(valid_values=log_const.LOG_EVENTS)

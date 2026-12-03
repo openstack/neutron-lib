@@ -47,7 +47,7 @@ dependencies = [
     "oslo.serialization>=2.25.0", # Apache-2.0
     "oslo.service[threading]>=4.2.1", # Apache-2.0
     "oslo.utils>=7.0.0", # Apache-2.0
-    "oslo.versionedobjects>=1.31.2", # Apache-2.0
+    "oslo.versionedobjects>=3.10.0", # Apache-2.0
     "osprofiler>=1.4.0", # Apache-2.0
     "os-traits>=0.9.0", # Apache-2.0
     "pbr>=4.0.0", # Apache-2.0
@@ -125,6 +125,7 @@ disallow_incomplete_defs = true
 warn_unused_ignores = true
 # remove gradually as progress is made
 disable_error_code = "import-untyped,var-annotated"
+plugins = ["oslo_versionedobjects.mypy"]
 
 # Modules listed here are fully annotated; keep it that way. Add a module (or
 # package glob) once it passes, and never remove one. Once everything outside
@@ -137,15 +138,11 @@ module = [
     "neutron_lib.context",
     "neutron_lib.exceptions.*",
     "neutron_lib.fixture",
+    "neutron_lib.objects.*",
     "neutron_lib.plugins.ml2.api",
     "neutron_lib.version",
 ]
 disallow_untyped_defs = true
-
-[[tool.mypy.overrides]]
-module = [
-    "neutron_lib.plugins.ml2.api",
-]
 disallow_any_generics = true
 
 [tool.ruff]
