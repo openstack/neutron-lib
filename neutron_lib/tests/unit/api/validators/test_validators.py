@@ -626,6 +626,9 @@ class TestAttributeValidation(base.BaseTestCase):
              'error_msg': "Invalid data format for fixed IP: 'None'"},
             {'data': "1.1.1.1",
              'error_msg': "Invalid data format for fixed IP: '1.1.1.1'"},
+            {'data': ('1.1.1.1', '1.1.1.2'),
+             'error_msg': "Invalid data format for fixed IP: "
+                          "'('1.1.1.1', '1.1.1.2')'"},
             {'data': ['00000000-ffff-ffff-ffff-000000000000', '1.1.1.1'],
              'error_msg': "Invalid data format for fixed IP: "
                           "'00000000-ffff-ffff-ffff-000000000000'"},
