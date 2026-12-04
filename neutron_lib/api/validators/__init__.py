@@ -212,7 +212,7 @@ def _validate_list_of_items(
 ) -> str | None:
     msg: str | None
     if not isinstance(data, list):
-        msg = _("'%s' is not a list") % data
+        msg = _("'%s' is not a list") % (data,)
         return msg
 
     dups = _collect_duplicates(data)
@@ -330,7 +330,7 @@ def validate_not_empty_string(
     if not cast(str, data).strip():
         msg = "'%s' Blank strings are not permitted"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -361,7 +361,7 @@ def validate_string(data: object, max_len: int | None = None) -> str | None:
     if not isinstance(data, str):
         msg = "'%s' is not a valid string"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     if max_len is not None and len(data) > max_len:
         msg_data = {'data': data, 'max_len': max_len}
@@ -405,7 +405,7 @@ def validate_oneline_not_empty_string(
     if len(cast(str, data).splitlines()) > 1:
         msg = "Multi-line string is not allowed: '%s'"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -449,7 +449,7 @@ def validate_name_string(
         pass
     msg = "'%s' is not a valid string"
     LOG.debug(msg, data)
-    return _(msg) % data
+    return _(msg) % (data,)
 
 
 def validate_name_string_or_none(
@@ -523,7 +523,7 @@ def validate_boolean(data: object, valid_values: object = None) -> str | None:
     except ValueError:
         msg = "'%s' is not a valid boolean value"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -552,16 +552,16 @@ def validate_integer(
         int_n = int(cast(str | bytes | SupportsInt | SupportsIndex, data))
     except (ValueError, TypeError, OverflowError):
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     # Fail test if non equal or boolean
     if fl_n != int_n:
         LOG.debug(msg)
-        return _(msg) % data
+        return _(msg) % (data,)
     if isinstance(data, bool):
         msg = "'%s' is not an integer:boolean"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -604,7 +604,7 @@ def validate_range(
     except (ValueError, TypeError):
         msg = "'%s' is not an integer"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     if min_value is not UNLIMITED and data < min_value:
         msg_data = {'data': data, 'limit': min_value}
         msg = "'%(data)s' is too small - must be at least '%(limit)d'"
@@ -639,7 +639,7 @@ def validate_no_whitespace(data: str) -> str:
     if re.search(r'\s', data):
         msg = "'%s' contains whitespace"
         LOG.debug(msg, data)
-        raise n_exc.InvalidInput(error_message=_(msg) % data)
+        raise n_exc.InvalidInput(error_message=_(msg) % (data,))
     return data
 
 
@@ -667,7 +667,7 @@ def validate_mac_address(
     if not valid_mac:
         msg = "'%s' is not a valid MAC address"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -762,7 +762,7 @@ def _validate_any_key_spec(
             return None
     msg = "No valid key specs matched for: %s"
     LOG.debug(msg, data)
-    return _(msg) % data
+    return _(msg) % (data,)
 
 
 def validate_any_key_specs_or_none(
@@ -805,7 +805,7 @@ def validate_ip_pools(data: object, valid_values: object = None) -> str | None:
     if not isinstance(data, list):
         msg = "Invalid data format for IP pool: '%s'"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     expected_keys = ['start', 'end']
     for ip_pool in data:
@@ -836,14 +836,14 @@ def validate_fixed_ips(
     if not isinstance(data, list):
         msg = "Invalid data format for fixed IP: '%s'"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     ips = []
     for fixed_ip in data:
         if not isinstance(fixed_ip, dict):
             msg = "Invalid data format for fixed IP: '%s'"
             LOG.debug(msg, fixed_ip)
-            return _(msg) % fixed_ip
+            return _(msg) % (fixed_ip,)
         if 'ip_address' in fixed_ip:
             # Ensure that duplicate entries are not set - just checking IP
             # suffices. Duplicate subnet_id's are legitimate.
@@ -851,7 +851,7 @@ def validate_fixed_ips(
             if fixed_ip_address in ips:
                 msg = "Duplicate IP address '%s'"
                 LOG.debug(msg, fixed_ip_address)
-                msg = _(msg) % fixed_ip_address
+                msg = _(msg) % (fixed_ip_address,)
             else:
                 msg = validate_ip_address(fixed_ip_address)
             if msg:
@@ -878,7 +878,7 @@ def validate_nameservers(
     if not hasattr(data, '__iter__'):
         msg = "Invalid data format for nameserver: '%s'"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     # Handle empty list explicitly
     if not data:
@@ -896,7 +896,7 @@ def validate_nameservers(
         if host in hosts:
             msg = "Duplicate nameserver '%s'"
             LOG.debug(msg, host)
-            return _(msg) % host
+            return _(msg) % (host,)
         hosts.append(host)
     return None
 
@@ -917,7 +917,7 @@ def validate_hostroutes(
     if not isinstance(data, list):
         msg = "Invalid data format for hostroute: '%s'"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     expected_keys = ['destination', 'nexthop']
     hostroutes = []
@@ -934,7 +934,7 @@ def validate_hostroutes(
         if hostroute in hostroutes:
             msg = "Duplicate hostroute '%s'"
             LOG.debug(msg, hostroute)
-            return _(msg) % hostroute
+            return _(msg) % (hostroute,)
         hostroutes.append(hostroute)
     return None
 
@@ -991,7 +991,7 @@ def validate_subnet(data: object, valid_values: object = None) -> str | None:
     except Exception:
         msg = "'%s' is not a valid IP subnet"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -1017,7 +1017,7 @@ def validate_route_cidr(
             raise n_exc.InvalidInput
     except Exception:
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -1089,7 +1089,7 @@ def validate_regex(
 
     msg = "'%s' is not a valid input"
     LOG.debug(msg, data)
-    return _(msg) % data
+    return _(msg) % (data,)
 
 
 def validate_regex_or_none(
@@ -1165,7 +1165,7 @@ def validate_uuid(data: object, valid_values: object = None) -> str | None:
     if not uuidutils.is_uuid_like(data):
         msg = "'%s' is not a valid UUID"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -1259,7 +1259,7 @@ def validate_dict(
     if not isinstance(data, dict):
         msg = "'%s' is not a dictionary"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     # Do not perform any further validation, if no constraints are supplied
     if not key_specs:
         return None
@@ -1357,12 +1357,12 @@ def validate_non_negative(
     except (ValueError, TypeError):
         msg = "'%s' is not an integer"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     if data < 0:
         msg = "'%s' should be non-negative"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
     return None
 
 
@@ -1398,7 +1398,7 @@ def validate_port_range_or_none(
         if not netutils.is_valid_port(p):  # type: ignore[arg-type]
             msg = "Invalid port: %s"
             LOG.debug(msg, p)
-            return _(msg) % p
+            return _(msg) % (p,)
         if max_value < int(p) or int(p) < min_value:
             msg = "Invalid port: %s, the port must be in the range [%s, %s]"
             LOG.debug(msg, p, min_value, max_value)
@@ -1422,7 +1422,7 @@ def validate_subports(data: object, valid_values: object = None) -> str | None:
     if not isinstance(data, list):
         msg = "Invalid data format for subports: '%s' is not a list"
         LOG.debug(msg, data)
-        return _(msg) % data
+        return _(msg) % (data,)
 
     subport_ids = set()
     segmentations = collections.defaultdict(set)
@@ -1430,7 +1430,7 @@ def validate_subports(data: object, valid_values: object = None) -> str | None:
         if not isinstance(subport, dict):
             msg = "Invalid data format for subport: '%s' is not a dict"
             LOG.debug(msg, subport)
-            return _(msg) % subport
+            return _(msg) % (subport,)
 
         # Expect a non duplicated and valid port_id for the subport
         if 'port_id' not in subport:
@@ -1438,10 +1438,11 @@ def validate_subports(data: object, valid_values: object = None) -> str | None:
             LOG.debug(msg)
             return _(msg)
         if validate_uuid(subport["port_id"]):
-            msg = _("Invalid UUID for subport: '%s'") % subport["port_id"]
+            msg = _("Invalid UUID for subport: '%s'") % (subport["port_id"],)
             return msg
         if subport["port_id"] in subport_ids:
-            msg = _("Non unique UUID for subport: '%s'") % subport["port_id"]
+            msg = _("Non unique UUID for subport: '%s'") % (
+                subport["port_id"],)
             return msg
         subport_ids.add(subport["port_id"])
 
@@ -1459,7 +1460,7 @@ def validate_subports(data: object, valid_values: object = None) -> str | None:
                    "information. Must specify both segmentation_id and "
                    "segmentation_type")
             LOG.debug(msg, subport)
-            return _(msg) % subport
+            return _(msg) % (subport,)
         if segmentation_id in segmentations.get(segmentation_type, []):
             msg_data = {"seg_id": segmentation_id,
                         "subport": subport["port_id"]}
@@ -1516,7 +1517,7 @@ def validate_subnet_service_types(
                     raise n_exc.InvalidInput(error_message=_(
                         "Subnet service type '%s' contains more than one "
                         "service type. Pass each service type as a "
-                        "separate list item.") % service_type)
+                        "separate list item.") % (service_type,))
 
 
 def validate_ethertype(
@@ -1558,7 +1559,7 @@ def validate_ethertype(
         msg = ("Ethertype %s is not a two octet hexadecimal "
                "number or ethertype name.")
         LOG.debug(msg, ethertype)
-        return _(msg) % ethertype
+        return _(msg) % (ethertype,)
 
     if ethertype in constants.VALID_ETHERTYPES:
         return None
@@ -1772,7 +1773,8 @@ def add_validator(validation_type: str, validator: Validator) -> None:
         # NOTE(boden): imp.load_source() forces module reinitialization that
         # can lead to validator redefinition from the same call site
         if inspect.getsource(validator) != inspect.getsource(validators[key]):
-            msg = _("Validator type %s is already defined") % validation_type
+            msg = _("Validator type %s is already defined") % (
+                validation_type,)
             raise KeyError(msg)
         return
     validators[key] = validator

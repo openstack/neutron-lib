@@ -42,16 +42,17 @@ def _validate_dns_format(
                 raise TypeError(_("Encountered an empty component"))
             if label.endswith('-') or label.startswith('-'):
                 raise TypeError(
-                    _("Name '%s' must not start or end with a hyphen") % label)
+                    _("Name '%s' must not start or end with a hyphen") %
+                    (label,))
             if not re.match(constants.DNS_LABEL_REGEX, label):
                 raise TypeError(
                     _("Name '%s' must be 1-63 characters long, each of "
-                      "which can only be alphanumeric or a hyphen") % label)
+                      "which can only be alphanumeric or a hyphen") % (label,))
         # RFC 1123 hints that a TLD can't be all numeric. last is a TLD if
         # it's an FQDN.
         if len(labels) > 1 and re.match("^[0-9]+$", labels[-1]):
             raise TypeError(
-                _("TLD '%s' must not be all numeric") % labels[-1])
+                _("TLD '%s' must not be all numeric") % (labels[-1],))
     except TypeError as e:
         msg = _("'%(data)s' not a valid PQDN or FQDN. Reason: %(reason)s") % {
             'data': data, 'reason': e}
@@ -157,7 +158,8 @@ def validate_fip_dns_name(
     if not data:
         return None
     if data.endswith('.'):
-        msg = _("'%s' is a FQDN. It should be a relative domain name") % data
+        msg = _("'%s' is a FQDN. It should be a relative domain name") % (
+            data,)
         return msg
     msg = _validate_dns_format(data, max_len)
     if msg:
@@ -189,7 +191,7 @@ def validate_dns_domain(
     if not data:
         return None
     if not data.endswith('.'):
-        msg = _("'%s' is not a FQDN") % data
+        msg = _("'%s' is not a FQDN") % (data,)
         return msg
     msg = _validate_dns_format(data, max_len)
     if msg:
