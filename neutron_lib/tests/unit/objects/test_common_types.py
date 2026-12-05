@@ -302,7 +302,7 @@ class DictOfMiscValuesFieldTest(test_base.BaseTestCase, TestField):
             (test_dict_1, test_dict_1),
             (test_dict_str, test_dict_1)
         ]
-        self.coerce_bad_values = [str(test_dict_1), '{"a":}']
+        self.coerce_bad_values = [str(test_dict_1), '{"a":}', '[1]', '"a"']
         self.to_primitive_values = [
             (test_dict_1, test_dict_str)
         ]

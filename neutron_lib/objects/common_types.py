@@ -328,10 +328,12 @@ class DictOfMiscValues(obj_fields.FieldType[dict[str, object]]):
             return value
         if isinstance(value, str):
             try:
-                return jsonutils.loads(value)
+                result = jsonutils.loads(value)
             except Exception as e:
                 msg = _("Field value %s is not stringified JSON") % value
                 raise ValueError(msg) from e
+            if isinstance(result, dict):
+                return result
         msg = (_("Field value %s is not type of dict or stringified JSON")
                % value)
         raise ValueError(msg)
