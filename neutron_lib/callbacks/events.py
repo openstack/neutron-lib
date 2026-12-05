@@ -11,6 +11,12 @@
 #    under the License.
 
 # String literals representing events associated to data store operations
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from neutron_lib import context as n_context
+
 BEFORE_CREATE = 'before_create'
 BEFORE_READ = 'before_read'
 BEFORE_UPDATE = 'before_update'
@@ -51,7 +57,7 @@ PRECOMMIT = 'precommit_'
 OVS_RESTARTED = 'ovs_restarted'
 
 
-def is_cancellable_event(event):
+def is_cancellable_event(event: str) -> bool:
     """Return if an event is cancellable by definition"""
     return (event.startswith(BEFORE) or
             event.startswith(PRECOMMIT))
@@ -70,8 +76,11 @@ class EventPayload:
     project.
     """
 
-    def __init__(self, context, metadata=None, request_body=None,
-                 states=None, resource_id=None):
+    def __init__(self, context: 'n_context.ContextBase | None',
+                 metadata: dict[str, Any] | None = None,
+                 request_body: object | None = None,
+                 states: Sequence[Any] | None = None,
+                 resource_id: str | None = None) -> None:
         # the event context
         self.context = context
 
@@ -85,14 +94,14 @@ class EventPayload:
         # an iterable of states for the resource from the newest to the oldest
         # for example db states or api request/response
         # the actual object type for states will vary depending on event caller
-        self.states = states if states else []
+        self.states: Sequence[Any] = states if states else []
 
         # a unique ID for the event resource; may be None if the resource
         # isn't created yet
         self.resource_id = resource_id
 
     @property
-    def has_states(self):
+    def has_states(self) -> bool:
         """Determines if this event payload has any states.
 
         :returns: True if this event payload has states, otherwise False.
@@ -100,7 +109,7 @@ class EventPayload:
         return len(self.states) > 0
 
     @property
-    def latest_state(self):
+    def latest_state(self) -> Any:
         """Returns the latest state for the event payload.
 
         :returns: The last state of this event payload if has_state else None.
@@ -111,8 +120,12 @@ class EventPayload:
 class DBEventPayload(EventPayload):
     """The payload for data store events payloads."""
 
-    def __init__(self, context, metadata=None, request_body=None,
-                 states=None, resource_id=None, desired_state=None):
+    def __init__(self, context: 'n_context.ContextBase | None',
+                 metadata: dict[str, Any] | None = None,
+                 request_body: object | None = None,
+                 states: Sequence[Any] | None = None,
+                 resource_id: str | None = None,
+                 desired_state: Any = None) -> None:
 
         super().__init__(
             context, metadata=metadata, request_body=request_body,
@@ -122,7 +135,7 @@ class DBEventPayload(EventPayload):
         self.desired_state = desired_state
 
     @property
-    def is_persisted(self):
+    def is_persisted(self) -> bool:
         """Determine if the resource for this event payload is persisted.
 
         :returns: True if this payload's resource is persisted, otherwise
@@ -131,7 +144,7 @@ class DBEventPayload(EventPayload):
         return self.resource_id is not None and self.has_states
 
     @property
-    def is_to_be_committed(self):
+    def is_to_be_committed(self) -> bool:
         """"Determine if the event payload resource is to be committed.
 
         :returns:  True if the desired state has been populated, else False.
@@ -139,7 +152,7 @@ class DBEventPayload(EventPayload):
         return self.desired_state is not None
 
     @property
-    def latest_state(self):
+    def latest_state(self) -> Any:
         """Returns the latest state for the event payload resource.
 
         :returns: If this payload has a desired_state its returned, otherwise
@@ -151,9 +164,13 @@ class DBEventPayload(EventPayload):
 class APIEventPayload(EventPayload):
     """The payload for API events."""
 
-    def __init__(self, context, method_name, action,
-                 metadata=None, request_body=None, states=None,
-                 resource_id=None, collection_name=None):
+    def __init__(self, context: 'n_context.ContextBase | None',
+                 method_name: str, action: str,
+                 metadata: dict[str, Any] | None = None,
+                 request_body: object | None = None,
+                 states: Sequence[Any] | None = None,
+                 resource_id: str | None = None,
+                 collection_name: str | None = None) -> None:
 
         super().__init__(
             context, metadata=metadata, request_body=request_body,

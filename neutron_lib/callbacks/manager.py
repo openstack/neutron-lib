@@ -11,6 +11,8 @@
 #    under the License.
 
 import collections
+from collections.abc import Callable
+from typing import NamedTuple
 
 from oslo_log import log as logging
 from oslo_utils import reflection
@@ -21,21 +23,30 @@ from neutron_lib.callbacks import priority_group
 from neutron_lib.db import utils as db_utils
 
 LOG = logging.getLogger(__name__)
-PriorityCallbacks = collections.namedtuple(
-    'PriorityCallbacks', ['priority', 'pri_callbacks', 'cancellable'])
-Callback = collections.namedtuple(
-    'Callback', ['id', 'method', 'cancellable'])
+_CallbackFunc = Callable[..., object]
+
+
+class PriorityCallbacks(NamedTuple):
+    priority: int
+    pri_callbacks: dict[str, _CallbackFunc]
+    cancellable: bool
+
+
+class Callback(NamedTuple):
+    id: str
+    method: _CallbackFunc
+    cancellable: bool
 
 
 class CallbacksManager:
     """A callback system that allows objects to cooperate in a loose manner."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.clear()
 
-    def subscribe(self, callback, resource, event,
-                  priority=priority_group.PRIORITY_DEFAULT,
-                  cancellable=False):
+    def subscribe(self, callback: _CallbackFunc, resource: str, event: str,
+                  priority: int = priority_group.PRIORITY_DEFAULT,
+                  cancellable: bool = False) -> None:
         """Subscribe callback for a resource event.
 
         The same callback may register for more than one event.
@@ -56,9 +67,10 @@ class CallbacksManager:
 
         callback_id = _get_id(callback)
         pri_callbacks_list = self._callbacks[resource].setdefault(event, [])
-        for pri_callbacks in pri_callbacks_list:
-            if pri_callbacks.priority == priority:
-                pri_callbacks = pri_callbacks.pri_callbacks
+        pri_callbacks: dict[str, _CallbackFunc]
+        for pri_cbs in pri_callbacks_list:
+            if pri_cbs.priority == priority:
+                pri_callbacks = pri_cbs.pri_callbacks
                 break
         else:
             pri_callbacks = {}
@@ -72,7 +84,8 @@ class CallbacksManager:
             self._index[callback_id] = collections.defaultdict(set)
         self._index[callback_id][resource].add(event)
 
-    def _del_callback(self, pri_callbacks, callback_id):
+    def _del_callback(self, pri_callbacks: list[PriorityCallbacks],
+                      callback_id: str) -> None:
         for pri_callback in pri_callbacks:
             if callback_id in pri_callback.pri_callbacks:
                 del pri_callback.pri_callbacks[callback_id]
@@ -80,7 +93,8 @@ class CallbacksManager:
                     pri_callbacks.remove(pri_callback)
                 break
 
-    def unsubscribe(self, callback, resource, event):
+    def unsubscribe(self, callback: _CallbackFunc, resource: str,
+                    event: str) -> None:
         """Unsubscribe callback from the registry.
 
         :param callback: the callback.
@@ -105,7 +119,8 @@ class CallbacksManager:
             value = f'{resource},{event}'
             raise exceptions.Invalid(element='resource,event', value=value)
 
-    def unsubscribe_by_resource(self, callback, resource):
+    def unsubscribe_by_resource(self, callback: _CallbackFunc,
+                                resource: str) -> None:
         """Unsubscribe callback for any event associated to the resource.
 
         :param callback: the callback.
@@ -121,7 +136,7 @@ class CallbacksManager:
                 if not self._index[callback_id]:
                     del self._index[callback_id]
 
-    def unsubscribe_all(self, callback):
+    def unsubscribe_all(self, callback: _CallbackFunc) -> None:
         """Unsubscribe callback for all events and all resources.
 
 
@@ -136,7 +151,8 @@ class CallbacksManager:
             del self._index[callback_id]
 
     @db_utils.reraise_as_retryrequest
-    def publish(self, resource, event, trigger, payload=None):
+    def publish(self, resource: str, event: str, trigger: object,
+                payload: events.EventPayload | None = None) -> None:
         """Notify all subscribed callback(s) with a payload.
 
         Dispatch the resource's event to the subscribed callbacks.
@@ -167,12 +183,19 @@ class CallbacksManager:
                     any(error.is_cancellable for error in errors)):
                 raise exceptions.CallbackFailure(errors=errors)
 
-    def clear(self):
+    def clear(self) -> None:
         """Brings the manager to a clean slate."""
-        self._callbacks = collections.defaultdict(dict)
-        self._index = collections.defaultdict(dict)
+        self._callbacks: collections.defaultdict[
+            str, dict[str, list[PriorityCallbacks]]
+        ] = collections.defaultdict(dict)
+        self._index: collections.defaultdict[
+            str, dict[str, set[str]]
+        ] = collections.defaultdict(dict)
 
-    def _notify_loop(self, resource, event, trigger, payload):
+    def _notify_loop(
+        self, resource: str, event: str, trigger: object,
+        payload: events.EventPayload | None,
+    ) -> list[exceptions.NotificationError]:
         """The notification loop."""
         errors = []
         callbacks = []
@@ -201,13 +224,13 @@ class CallbacksManager:
                     callback.id, e, cancellable=callback.cancellable))
         return errors
 
-    def _find(self, callback):
+    def _find(self, callback: _CallbackFunc) -> str | None:
         """Return the callback_id if found, None otherwise."""
         callback_id = _get_id(callback)
         return callback_id if callback_id in self._index else None
 
 
-def _get_id(callback):
+def _get_id(callback: _CallbackFunc) -> str:
     """Return a unique identifier for the callback."""
     # TODO(armax): consider using something other than names
     # https://www.python.org/dev/peps/pep-3155/, but this
