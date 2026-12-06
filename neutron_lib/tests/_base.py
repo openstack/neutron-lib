@@ -13,6 +13,7 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
+import importlib.metadata
 import logging as std_logging
 import os
 import os.path
@@ -23,7 +24,6 @@ import fixtures
 from oslo_config import cfg
 from oslo_db import options as db_options
 from oslo_utils import strutils
-import pbr.version
 import testtools
 
 from neutron_lib._i18n import _
@@ -108,9 +108,9 @@ class BaseTestCase(testtools.TestCase):
             args = []
         args += ['--config-file', etcdir('neutron_lib.conf')]
         if conf is None:
-            version_info = pbr.version.VersionInfo('neutron-lib')
+            version_info = importlib.metadata.version('neutron-lib')
             cfg.CONF(args=args, project='neutron_lib',
-                     version=f'%(prog)s {version_info.release_string()}')
+                     version=f'%(prog)s {version_info}')
         else:
             conf(args)
 

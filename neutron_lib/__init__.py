@@ -13,7 +13,7 @@
 import gettext
 import warnings
 
-import pbr.version
+import importlib.metadata
 
 # NOTE(ralonsoh): remove once the default backend is ``BackendType.THREADING``
 from oslo_service import backend as oslo_service_backend
@@ -31,5 +31,4 @@ except oslo_service_backend.exceptions.BackendAlreadySelected:
 gettext.install('neutron_lib')
 
 
-__version__ = pbr.version.VersionInfo(
-    'neutron_lib').version_string()
+__version__ = importlib.metadata.version('neutron-lib')
