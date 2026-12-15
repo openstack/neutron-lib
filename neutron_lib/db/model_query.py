@@ -331,6 +331,11 @@ def get_collection_query(context, model, filters=None, sorts=None, limit=None,
                                              marker=marker_obj,
                                              sort_keys=sort_keys,
                                              sort_dirs=sort_dirs)
+    elif limit is not None:
+        # NOTE: apply the limit even if no sort keys are present;
+        # ``paginate_query`` would apply it only in the ``if sorts`` branch,
+        # silently dropping it otherwise.
+        collection = collection.limit(limit)
     return collection
 
 

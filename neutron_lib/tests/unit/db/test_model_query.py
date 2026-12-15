@@ -13,15 +13,69 @@
 from unittest import mock
 
 from oslo_utils import uuidutils
+import sqlalchemy as sa
 
 from neutron_lib import constants
+from neutron_lib import context
+from neutron_lib.db import model_base
 from neutron_lib.db import model_query
 from neutron_lib import fixture
 from neutron_lib.tests import _base
+from neutron_lib.tests.unit.db import _base as db_base
 from neutron_lib.utils import helpers
 
 
 # TODO(boden): find a way to test other model_query functions
+
+
+class _TestModelRow(model_base.BASEV2, model_base.HasId,
+                    model_base.HasStatusDescription):
+
+    name = sa.Column(sa.String(8), primary_key=False)
+
+
+class TestGetCollectionQuery(db_base.SqlTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.useFixture(fixture.StaticSqlFixture())
+        self.useFixture(fixture.DBQueryHooksFixture())
+        self.ctx = context.Context('user', 'project')
+        with self.ctx.session.begin():
+            for name in ('name1', 'name2', 'name3'):
+                self.ctx.session.add(
+                    _TestModelRow(name=name,
+                                  id=uuidutils.generate_uuid(),
+                                  status='ACTIVE',
+                                  status_description='desc'))
+
+    def _get_collection(self, **kwargs):
+        return model_query.get_collection_query(
+            self.ctx, _TestModelRow, **kwargs)
+
+    def test_get_collection_query_limit_no_sorts(self):
+        # NOTE: the limit must be applied even without sort keys.
+        query = self._get_collection(limit=2)
+        self.assertEqual(2, query.count())
+
+    def test_get_collection_query_limit_with_sorts(self):
+        query = self._get_collection(limit=2, sorts=[('name', True)])
+        self.assertEqual(2, len(query.all()))
+
+    def test_get_collection_query_no_limit_no_sorts(self):
+        query = self._get_collection()
+        self.assertEqual(3, query.count())
+
+    def test_get_collection_query_limit_zero_no_sorts(self):
+        # NOTE: a zero limit is a valid limit, as done in
+        # ``paginate_query`` with sorted queries.
+        query = self._get_collection(limit=0)
+        self.assertEqual(0, query.count())
+
+    def test_get_collection_query_limit_none_no_sorts(self):
+        query = self._get_collection(limit=None)
+        self.assertEqual(3, query.count())
+
 
 class TestHooks(_base.BaseTestCase):
 
