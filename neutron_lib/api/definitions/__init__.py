@@ -153,6 +153,7 @@ from neutron_lib.api.definitions import sorting
 from neutron_lib.api.definitions import standard_attr_segment
 from neutron_lib.api.definitions import stateful_security_group
 from neutron_lib.api.definitions import subnet
+from neutron_lib.api.definitions import subnet_allocation
 from neutron_lib.api.definitions import subnet_dns_publish_fixed_ip
 from neutron_lib.api.definitions import subnet_external_network
 from neutron_lib.api.definitions import subnet_onboard
@@ -323,6 +324,7 @@ _ALL_API_DEFINITIONS = {
     standard_attr_segment,
     stateful_security_group,
     subnet,
+    subnet_allocation,
     subnet_dns_publish_fixed_ip,
     subnet_external_network,
     subnet_onboard,

@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The existing ``subnet_allocation`` extension definition is available as
+    ``neutron_lib.api.definitions.subnet_allocation``. Previously, Neutron
+    defined its metadata in ``neutron.extensions.subnetallocation``.
